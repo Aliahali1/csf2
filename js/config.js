@@ -12,7 +12,7 @@ CSF.CONFIG = {
   CLASSES: ['ثالث 1', 'ثالث 2', 'ثالث 3', 'ثالث 4', 'ثالث 5', 'ثالث 6'],
 
   /* رابط تطبيق الويب من Apps Script (ينتهي بـ /exec). فارغ = تعمل اللعبة وتحفظ على الجهاز فقط. */
-  BACKEND_URL: '',
+  BACKEND_URL: 'https://script.google.com/macros/s/AKfycbyLRo2INZ61PoR5K-5EKvrVE4FzOzdVdCz6r_8oY3DOiF_RGwtmYy3-qoEnlISJT1KM4A/exec',
 
   /* بصمة SHA-256 للرقم السري للمعلمة، تُستخدم فقط في «وضع الجهاز» (بلا خادم).
      يطابق الرقم 2323. مع الخادم يُتحقق من الرقم في Apps Script ولا يُستخدم هذا. */
