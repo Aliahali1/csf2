@@ -37,7 +37,7 @@
     const el = $('#topStats');
     if (!S || !S.players) { el.innerHTML = ''; return; }
     const pts = S.players.map((p, i) => S.answers.filter(a => a.player === i).reduce((s, a) => s + (a.points || 0), 0));
-    el.innerHTML = S.players.map((p, i) => `<span class="chip">${esc(p.name.split(' ')[0])}: ${pts[i]} نقطة</span>`).join('') + `<span class="chip gold">${S.answers.length}/25 محطة</span>`;
+    el.innerHTML = S.players.map((p, i) => `<span class="chip"><span aria-hidden="true">⭐</span> ${esc(p.name.split(' ')[0])}: ${pts[i]}</span>`).join('') + `<span class="chip gold"><span aria-hidden="true">🧭</span> ${Math.min(...S.players.map((_, i) => playerAnswers(i).length))}/25 محطة</span>`;
   }
 
   /* ---------- النوافذ ---------- */
@@ -105,7 +105,7 @@
     modal(`<h2 id="mTitle">ماذا تفعل لمى؟</h2>
       <p>لمى <b>وكيلة تشخيص آلية</b> بقواعد ثابتة، وليست إنسانًا ولا نموذج ذكاء اصطناعي توليدي.</p>
       <ul>
-        <li>بعد كل إجابة تخبركِ بنوع الخطأ إن وُجد، وتعرض لكِ الإجابة الصحيحة وسببها مع صفحة الكتاب.</li>
+        <li>بعد كل إجابة تخبركِ بنوع الخطأ إن وُجد، وتعطيكِ شرحًا مصوّرًا وتلميحًا وصفحة الكتاب، <b>دون أن تكشف الإجابة</b>؛ فأنتِ من تصل إليها خلال 3 محاولات.</li>
         <li>تقيس إتقانكِ لكل ناتج من نواتج الوحدة.</li>
         <li>في النهاية تبني لكِ خطة علاجية قصيرة، وتسألكِ أسئلة جديدة لتتأكد أنكِ تجاوزتِ الصعوبة.</li>
         <li>ترسل لمعلمتكِ تقريرًا. المعلمة هي صاحبة القرار، وتستطيع إيقاف لمى.</li>
@@ -170,12 +170,19 @@
     $('#go').onclick = () => go('map');
   };
 
+  /* ----- تحفيز لمى ----- */
+  const CHEER = ['أنتِ محققة ذكية، ركّزي على الكلمات المفتاحية.', 'خذي نفسًا عميقًا واقرئي السيناريو حتى آخره.', 'كل دليل تجمعينه يقرّبكِ من الوسام!', 'لا تستعجلي، الدقة أهم من السرعة.', 'تذكّري: الكتاب صديقكِ، زر 📖 بجانب السؤال.', 'أنا معكِ في كل خطوة، هيا بنا!'];
+  const AFTER_RIGHT = ['رائع! دليل صحيح.', 'ممتاز! عقل محققة حقيقية.', 'أحسنتِ! استمري بهذا التركيز.', 'إجابة موفقة! أنا فخورة بكِ.'];
+  const AFTER_WRONG = ['لا بأس، الخطأ دليل يقودنا للفهم.', 'اقتربتِ! اقرئي التلميح وحاولي مجددًا.', 'المحققة الذكية تتعلم من كل محاولة.'];
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const TIPS = { 1: 'فكّري: هل التعامل يتم عبر الإنترنت؟', 2: 'اسألي دائمًا: من البائع؟ ومن المشتري؟', 3: 'ميّزي بين نوع السوق ونوع السلعة.', 4: 'تذكّري ترتيب الأزرار في متجر My giftshop.', 5: 'لكل وسيلة دفع خاصية تميزها.', 6: 'ابحثي عن القفل وحرف s.', 7: 'المبالغة والغرابة إشارتا تحذير.' };
+
   /* ----- الخريطة ----- */
   VIEWS.map = function () {
     setScene('img/hero.webp', true);
-    const playable = C.STAGES.filter(s => s.n <= 7);
     const doneCount = Object.keys(S.stageDone).length;
-    app.innerHTML = `<div class="map-head card solid"><img src="${LUMA.clue}" alt="" aria-hidden="true"><div><h1 style="font-size:1.5rem;margin:0">خريطة التحقيق في بوليفارد الرياض</h1><p class="muted" style="margin:0">أكملي المراحل بالترتيب. ${doneCount}/7 مراحل ${S.room ? ' · غرفة ' + esc(S.room) : ''}</p></div></div>
+    const nextSt = C.STAGES.find(s => !S.stageDone[s.n]) || C.STAGES[7];
+    app.innerHTML = `<div class="map-head card solid"><img src="${doneCount >= 7 ? LUMA.achievement : LUMA.clue}" alt="" aria-hidden="true"><div><h1 style="font-size:1.5rem;margin:0">خريطة التحقيق في بوليفارد الرياض</h1><div class="bubble" style="margin-top:6px">${doneCount === 0 ? `مرحبًا يا ${esc(S.players.map(p => p.name.split(' ')[0]).join(' و'))}! نبدأ من «بوابة المحققة». أنا متحمسة!` : doneCount >= 7 ? 'أنهيتِ كل المراحل! افتحي «نتائج التحقيق» لترَي أوسمتكِ.' : `أحسنتِ! أنهيتِ ${doneCount} من 7 مراحل. التالية: «${esc(nextSt.title)}». ${esc(TIPS[nextSt.n] || '')}`}</div>${S.room ? `<p class="small muted" style="margin:6px 0 0">غرفة ${esc(S.room)}</p>` : ''}</div></div>
       <div class="path">${C.STAGES.map(s => {
         const qs = C.QUESTIONS.filter(q => q.stage === s.n);
         const done = !!S.stageDone[s.n];
@@ -191,99 +198,119 @@
   /* ----- مقدمة المرحلة ----- */
   VIEWS.stage = function (n) {
     const s = C.STAGES[n - 1]; setScene(s.img);
-    app.innerHTML = `<div class="card" style="max-width:820px;margin:8vh auto 0">
+    app.innerHTML = `<div class="card" style="max-width:820px;margin:6vh auto 0">
       <span class="eyebrow">المرحلة ${n} من 8</span><h1>${esc(s.title)}</h1>
-      <div class="luma-say"><img src="${LUMA[s.luma] || LUMA.clue}" alt="" aria-hidden="true"><div class="bubble">${esc(s.story)}</div></div>
-      <p class="small muted" style="margin-top:14px">في كل محطة: اقرئي السيناريو أولًا، تظهر الخيارات بعد ثانيتين. يمكنكِ الإجابة بالأرقام 1 إلى 4 من لوحة المفاتيح.</p>
+      <div class="luma-say"><img src="${LUMA[s.luma] || LUMA.clue}" alt="" aria-hidden="true"><div class="bubble">${esc(s.story)}<br><b>💡 تلميح لمى:</b> ${esc(TIPS[n] || '')}</div></div>
+      <ul class="rules small"><li>⏳ اقرئي السيناريو أولًا، فالخيارات تظهر بعد 3 ثوانٍ.</li><li>🔁 لديكِ 3 محاولات لكل سؤال، وأنتِ من تصل إلى الإجابة.</li><li>📖 زر الكتاب يفتح الصفحة المرتبطة بالسؤال.</li>${S.mode === 'local' ? '<li>👥 تجيب كل طالبة عن السؤال نفسه بدورها.</li>' : ''}</ul>
       <div class="row"><button class="btn btn-primary" id="start">ابدئي المرحلة</button><button class="btn btn-ghost" id="map">الخريطة</button></div></div>`;
     $('#start').onclick = () => { C.sfx.unlockAudio(); S.stage = n; save(); go('question', n); };
     $('#map').onclick = () => go('map');
   };
 
   /* ----- محطة السؤال ----- */
-  VIEWS.question = function (n) {
+  function nextPending(n) {
+    for (const q of C.QUESTIONS.filter(x => x.stage === n)) for (let p = 0; p < S.players.length; p++) if (!S.answers.some(a => a.qid === q.id && a.player === p)) return { q, player: p };
+    return null;
+  }
+  VIEWS.question = function (n, fromTurn) {
     const s = C.STAGES[n - 1]; setScene(s.img, true);
-    const qs = C.QUESTIONS.filter(q => q.stage === n);
-    const q = qs.find(x => !S.answers.some(a => a.qid === x.id));
-    if (!q) return stageComplete(n);
-    const idx = C.QUESTIONS.indexOf(q);
-    const player = S.mode === 'local' ? idx % 2 : 0;
-    const ord = order(S.seed + q.id, 4);
+    const nx = nextPending(n);
+    if (!nx) return stageComplete(n);
+    const { q, player } = nx;
+    const two = S.players.length > 1;
+    if (two && S.mode === 'local' && !fromTurn) return turnScreen(n, q, player);
+    const idx = C.QUESTIONS.indexOf(q), MAX = cfg.MAX_ATTEMPTS;
+    const ord = order(S.seed + q.id + (S.mode === 'local' ? player : ''), 4);
     const rec = { qid: q.id, outcome: q.outcome, stage: n, security: !!q.security, player, attempts: [], points: 0 };
-    let shownAt = 0, timers = [];
+    let shownAt = 0; const timers = [];
+    const pname = S.players[player].name.split(' ')[0];
     app.innerHTML = `<div class="q-wrap"><div class="card solid">
-      <div class="progress" aria-hidden="true"><i style="width:${S.answers.length / 25 * 100}%"></i></div>
-      <div class="q-head"><span class="chip">المحطة ${idx + 1} من 25</span><span class="chip">${esc(s.title)}</span>${S.mode === 'local' ? `<span class="turn">دور: ${esc(S.players[player].name)}</span>` : ''}<button class="page-ref" data-book="${firstPage(q.page)}" style="margin-inline-start:auto">📖 ص${esc(q.page)}</button></div>
+      <div class="luma-strip" aria-hidden="true"><img id="stripLuma" src="${LUMA.thinking}" alt=""><span id="stripSay">${esc(pick(CHEER))}</span></div>
+      <div class="progress" aria-hidden="true"><i style="width:${idx / 25 * 100}%"></i></div>
+      <div class="q-head"><span class="chip">المحطة ${idx + 1} من 25</span><span class="chip">${esc(s.title)}</span>${two && S.mode === 'local' ? `<span class="turn">دور: ${esc(S.players[player].name)}</span>` : ''}<span class="chip" id="tries">المحاولات: ${MAX}</span></div>
       <h2 class="stem" id="stem">${esc(q.stem)}</h2>
+      <div class="q-tools"><button class="tool-btn" data-book="${firstPage(q.page)}"><span class="ti" aria-hidden="true">📖</span><span class="tl">الكتاب ص${esc(q.page)}</span></button><button class="tool-btn" id="hintBtn"><span class="ti" aria-hidden="true">💡</span><span class="tl">تلميح لمى</span></button><button class="tool-btn" id="readBtn"><span class="ti" aria-hidden="true">🔊</span><span class="tl">اقرئي لي</span></button></div>
       <div class="timer" id="timer" style="--d:${cfg.DELAY_MS}ms" aria-hidden="true"><i></i></div>
-      <p class="wait-note" id="wait" aria-live="polite">اقرئي السيناريو بتأنٍّ… تظهر الخيارات بعد ثانيتين.</p>
+      <p class="wait-note" id="wait" aria-live="polite">اقرئي السيناريو بتأنٍّ… تظهر الخيارات بعد 3 ثوانٍ.</p>
       <div class="opts frozen" id="opts" role="group" aria-labelledby="stem">${ord.map((oi, k) => `<button class="opt" data-oi="${oi}" disabled><span class="k" aria-hidden="true">${k + 1}</span><span>${esc(q.options[oi].t)}</span></button>`).join('')}</div>
       <div id="diag" aria-live="polite"></div>
     </div>
-    <aside class="side-luma" aria-hidden="true"><img id="sideLuma" src="${LUMA.thinking}" alt=""><div class="bubble" id="sideSay">ركّزي على الكلمات المفتاحية في السيناريو.</div></aside></div>`;
+    <aside class="side-luma" aria-hidden="true"><img id="sideLuma" src="${LUMA.thinking}" alt=""><div class="bubble" id="sideSay">${esc(TIPS[n] || pick(CHEER))}</div></aside></div>`;
     const opts = $('#opts');
+    const say = (img, txt) => { $('#sideLuma').src = img; $('#sideSay').textContent = txt; $('#stripLuma').src = img; $('#stripSay').textContent = txt; };
+    $('#hintBtn').onclick = () => { rec.hint = true; say(LUMA.clue, '💡 ' + q.hint); toast('💡 ' + q.hint); };
+    $('#readBtn').onclick = () => C.a11y && C.a11y.speak(q.stem + '. ' + [...opts.querySelectorAll('.opt:not(.struck)')].map((b, i) => (i + 1) + ': ' + b.innerText.replace(/^\d+\s*/, '')).join('. '));
+    function unlock() { opts.classList.add('show'); opts.classList.remove('frozen'); opts.querySelectorAll('.opt').forEach(b => { if (!b.classList.contains('struck')) b.disabled = false; }); shownAt = performance.now(); const f = opts.querySelector('.opt:not([disabled])'); f && f.focus(); }
     function reveal() {
-      const t = $('#timer'); t.classList.add('run'); C.sfx.tick(cfg.DELAY_MS);
-      timers.push(setTimeout(() => { opts.classList.add('show'); opts.classList.remove('frozen'); opts.querySelectorAll('.opt:not(.struck)').forEach(b => b.disabled = false); $('#wait').textContent = 'اختاري إجابتكِ.'; shownAt = performance.now(); const f = opts.querySelector('.opt:not([disabled])'); f && f.focus(); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? cfg.DELAY_MS : cfg.DELAY_MS));
+      $('#timer').classList.add('run'); C.sfx.tick(cfg.DELAY_MS);
+      timers.push(setTimeout(() => { unlock(); $('#wait').textContent = 'اختاري إجابتكِ.'; }, cfg.DELAY_MS));
     }
     function choose(btn) {
       if (!btn || btn.disabled) return;
       const oi = +btn.dataset.oi, rt = Math.round(performance.now() - shownAt);
-      const attempt = rec.attempts.length + 1;
-      const opt = q.options[oi];
+      const attempt = rec.attempts.length + 1, opt = q.options[oi];
       rec.attempts.push({ chosen: oi, rt, tag: opt.tag || '' });
       opts.querySelectorAll('.opt').forEach(b => b.disabled = true); opts.classList.add('frozen');
       const dg = A.diagnose({ q, attempt, chosen: oi, rt });
+      $('#tries').textContent = 'المحاولات: ' + (MAX - attempt);
       C.sync.send('Attempts_Log', { sid: S.sid, name: S.players[player].name, cls: S.players[player].cls, mode: S.mode, room: S.room, stage: n, qid: q.id, outcome: q.outcome, attempt, chosen: opt.t, correct: oi === 0 ? 1 : 0, rt_ms: rt, diagnosis: dg.code, tag: opt.tag || '' });
       if (oi === 0) {
         btn.classList.add('right'); C.sfx.success();
-        rec.points = attempt === 1 ? cfg.POINTS.first : attempt === 2 ? cfg.POINTS.second : cfg.POINTS.after;
-        $('#sideLuma').src = LUMA.achievement; $('#sideSay').textContent = attempt === 1 ? 'رائع! دليل صحيح من أول مرة.' : 'أحسنتِ! هكذا يتعلم المحققون من الأدلة.';
+        rec.points = cfg.POINTS[attempt - 1] || 0;
+        say(LUMA.achievement, attempt === 1 ? pick(AFTER_RIGHT) : 'أحسنتِ! وصلتِ إليها بنفسكِ، هكذا يتعلم المحققون.');
         S.answers.push(rec); save(); topStats();
-        showDiag(dg, true);
+        doneBox(dg, true);
       } else {
         btn.classList.add('wrong'); C.sfx.soft();
-        $('#sideLuma').src = LUMA.encourage; $('#sideSay').textContent = 'لا بأس، الخطأ دليل يقودنا للفهم.';
-        if (attempt >= 2) {
-          // خطأ ثانٍ: تعرض لمى الإجابة الصحيحة وتكمل الطالبة
-          const right = opts.querySelector('[data-oi="0"]'); right.classList.add('right');
-          S.answers.push(rec); save(); topStats();
-          showDiag(dg, true);
-        } else setTimeout(() => feedbackModal(q, opt, dg, btn), 450);
+        say(LUMA.encourage, pick(AFTER_WRONG));
+        if (attempt >= MAX) { S.answers.push(rec); save(); topStats(); opts.querySelectorAll('.opt').forEach(b => b.classList.remove('struck', 'wrong')); doneBox(dg, false); }
+        else setTimeout(() => feedbackModal(opt, dg, btn, attempt), 450);
       }
     }
-    function feedbackModal(q, opt, dg, btn) {
-      const m = modal(`<div class="luma-top"><img src="${LUMA.thinking}" alt=""><div><span class="eyebrow">بطاقة التغذية الراجعة</span><h2 id="mTitle" style="margin:0">لنفهم الفكرة معًا</h2></div></div>
+    function feedbackModal(opt, dg, btn, attempt) {
+      const v = C.VISUALS[q.outcome], pg = firstPage(q.page);
+      const m = modal(`<div class="luma-top"><img src="${LUMA.thinking}" alt=""><div><span class="eyebrow">بطاقة التغذية الراجعة · بقي لكِ ${MAX - attempt} ${MAX - attempt === 1 ? 'محاولة' : 'محاولتان'}</span><h2 id="mTitle" style="margin:0">لنفهم الفكرة معًا</h2></div></div>
         ${remote.agentOn && dg.label ? `<p><span class="pill developing">تشخيص لمى: ${esc(dg.label)}</span> ${esc(dg.text)}</p>` : ''}
-        <div class="why-wrong"><b>لماذا «${esc(opt.t)}» غير صحيح؟</b><br>${esc(opt.why || 'هذا الخيار لا يطابق ما ورد في الكتاب.')}</div>
-        <div class="idea"><b>الفكرة العلمية:</b><br>${esc(q.explain)}</div>
-        <p class="small"><b>تلميح:</b> ${esc(q.hint)}</p>
-        <button class="page-ref" data-book="${firstPage(q.page)}">📖 المرجع: كتاب الطالبة، صفحة ${esc(q.page)}</button>
-        <button class="btn btn-gold btn-got" id="got">فهمت ✓</button>`, { locked: true });
+        <div class="why-wrong"><b>❌ لماذا «${esc(opt.t)}» غير صحيح؟</b><br>${esc(opt.why || 'هذا الخيار لا يطابق ما ورد في الكتاب.')}</div>
+        <div class="viz"><h3>🧠 ${esc(v.title)}</h3><div class="viz-g">${v.html}</div></div>
+        <p class="idea"><b>💡 تلميح لمى:</b> ${esc(q.hint)}</p>
+        ${attempt >= 2 ? `<figure class="page-fig"><img src="book/p${pg}.webp" alt="صفحة ${pg} من الكتاب" loading="lazy"><figcaption>صفحة ${pg} من كتابكِ. اضغطي «فتح الصفحة» لتكبيرها.</figcaption></figure>` : ''}
+        <button class="page-ref" data-book="${pg}">📖 فتح الصفحة ${esc(q.page)} من كتاب الطالبة</button>
+        <button class="btn btn-gold btn-got" id="got">فهمت، سأحاول مرة أخرى ✓</button>`, { locked: true });
       $('#got', m).onclick = () => {
         rec.usedFeedback = true; C.sfx.unlock(); closeModal();
         btn.classList.remove('wrong'); btn.classList.add('struck');
-        opts.querySelectorAll('.opt').forEach(b => { if (!b.classList.contains('struck')) b.disabled = false; });
-        opts.classList.remove('frozen'); shownAt = performance.now();
-        $('#wait').textContent = 'الآن اختاري الإجابة الصحيحة بناءً على ما فهمتِه.';
-        const f = opts.querySelector('.opt:not([disabled])'); f && f.focus();
+        unlock(); $('#wait').textContent = 'اختاري من جديد بناءً على ما فهمتِه.';
       };
     }
-    function showDiag(dg, done) {
-      const box = $('#diag');
-      const showAgent = remote.agentOn;
+    function doneBox(dg, solved) {
+      const box = $('#diag'), v = C.VISUALS[q.outcome];
+      const last = !nextPending(n) || (nextPending(n).q.stage !== n);
+      const after = (() => { const k = S.answers.length; return k; })();
       box.innerHTML = `<div class="diag ${dg.tone}">
-        ${showAgent ? `<p style="margin:0 0 4px"><span class="tag">تشخيص لمى</span><b>${esc(dg.label)}</b> — ${esc(dg.text)}</p>` : ''}
-        <div class="ans"><b>الإجابة الصحيحة:</b> ${esc(dg.correct)}</div>
-        <p class="small" style="margin:0 0 8px"><b>لماذا؟</b> ${esc(dg.why)}</p>
-        <div class="row"><button class="btn btn-primary" id="next">${C.QUESTIONS.filter(x => x.stage === n).every(x => x.id === q.id || S.answers.some(a => a.qid === x.id)) ? 'إنهاء المرحلة' : 'المحطة التالية'} ←</button><button class="page-ref" data-book="${firstPage(q.page)}">📖 ص${esc(q.page)}</button></div></div>`;
+        ${remote.agentOn ? `<p style="margin:0 0 6px"><span class="tag">تشخيص لمى</span><b>${esc(dg.label)}</b> — ${esc(dg.text)}</p>` : ''}
+        ${solved ? `<div class="ans"><b>✅ إجابتكِ الصحيحة:</b> ${esc(q.options[0].t)}</div><p class="small" style="margin:0 0 8px"><b>لماذا هي صحيحة؟</b> ${esc(q.explain)}</p><details class="viz"><summary>🧠 ${esc(v.title)} (بطاقة مصوّرة)</summary><div class="viz-g">${v.html}</div></details>`
+          : `<p class="small"><b>لا بأس.</b> ستجدين هذه الفكرة في خطتكِ العلاجية مع صفحة الكتاب، ثم تجيبين سؤالًا جديدًا عنها.</p>`}
+        <div class="row"><button class="btn btn-primary" id="next">${last ? 'إنهاء المرحلة' : 'المحطة التالية'} ←</button><button class="page-ref" data-book="${firstPage(q.page)}">📖 ص${esc(q.page)}</button></div></div>`;
       $('#next').focus(); $('#next').onclick = () => go('question', n);
     }
     opts.addEventListener('click', e => choose(e.target.closest('.opt')));
-    const keyH = e => { if (!document.body.contains(opts) || $('#modalBg')) return; const k = +e.key; if (k >= 1 && k <= 4) choose(opts.querySelectorAll('.opt')[k - 1]); };
+    const keyH = e => { if (!document.body.contains(opts) || $('#modalBg') || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return; const k = +e.key; if (k >= 1 && k <= 4) choose(opts.querySelectorAll('.opt')[k - 1]); };
     document.addEventListener('keydown', keyH); const obs = new MutationObserver(() => { if (!document.body.contains(opts)) { document.removeEventListener('keydown', keyH); timers.forEach(clearTimeout); obs.disconnect(); } }); obs.observe(app, { childList: true });
     reveal();
   };
+
+  function turnScreen(n, q, player) {
+    const s = C.STAGES[n - 1], idx = C.QUESTIONS.indexOf(q);
+    const other = S.players[1 - player].name.split(' ')[0];
+    app.innerHTML = `<div class="card solid turn-card" style="max-width:620px;margin:8vh auto 0;text-align:center">
+      <img src="${player === 0 ? LUMA.welcome : LUMA.clue}" alt="" aria-hidden="true" style="height:200px;margin:auto">
+      <span class="eyebrow">المحطة ${idx + 1} من 25 · ${esc(s.title)}</span>
+      <h1 style="font-size:1.8rem">دور ${esc(S.players[player].name)}</h1>
+      <p>${player === 0 ? `تجيب ${esc(S.players[0].name.split(' ')[0])} أولًا، ثم تجيب ${esc(other)} عن السؤال نفسه.` : `الآن دور ${esc(S.players[1].name.split(' ')[0])} في السؤال نفسه. يا ${esc(other)}، أعطي الجهاز لصديقتكِ ولا تخبريها بالإجابة 🤫`}</p>
+      <button class="btn btn-primary" id="go">أنا ${esc(S.players[player].name.split(' ')[0])}، جاهزة!</button></div>`;
+    $('#go').onclick = () => { C.sfx.click(); closeModal(); VIEWS.question(n, true); topStats(); focusMain(); };
+  }
 
   function stageComplete(n) {
     const ans = S.answers.filter(a => a.stage === n);
@@ -292,16 +319,17 @@
     S.stageDone[n] = { stars, at: new Date().toISOString() }; save();
     C.sfx.badge(); confetti();
     const s = C.STAGES[n - 1];
-    app.innerHTML = `<div class="card" style="max-width:640px;margin:8vh auto 0;text-align:center">
+    const per = S.players.map((p, i) => { const a = ans.filter(x => x.player === i); return `${esc(p.name.split(' ')[0])}: ${a.filter(x => x.attempts[0].chosen === 0).length} من ${a.length}`; }).join(' · ');
+    app.innerHTML = `<div class="card" style="max-width:640px;margin:6vh auto 0;text-align:center">
       <img src="${LUMA.achievement}" alt="" aria-hidden="true" style="height:220px;margin:auto">
       <h1 style="font-size:1.7rem">أنهيتِ «${esc(s.title)}»</h1>
-      <p class="stars" style="font-size:2rem" aria-label="${stars} من 3 نجوم">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p>
-      <p>صحيحة من المحاولة الأولى: <b>${first} من ${ans.length}</b></p>
-      <div class="row" style="justify-content:center">${n < 7 ? `<button class="btn btn-primary" id="nx">المرحلة التالية: ${esc(C.STAGES[n].title)}</button>` : `<button class="btn btn-gold" id="nx">افتحي نتائج التحقيق</button>`}<button class="btn btn-ghost" id="map">الخريطة</button></div></div>`;
+      <p class="stars" style="font-size:2.2rem" aria-label="${stars} من 3 نجوم">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p>
+      <p>صحيحة من المحاولة الأولى: <b>${per}</b></p>
+      <div class="bubble" style="text-align:start">${stars === 3 ? 'مذهل! كل الأدلة صحيحة من أول مرة. أنتِ محققة محترفة!' : stars === 2 ? 'عمل جميل! كل محاولة جعلتكِ أقوى.' : 'لا تقلقي، تعلّمتِ من كل محاولة، وسأساعدكِ في الخطة العلاجية.'} ${n < 7 ? '<br><b>💡 للمرحلة القادمة:</b> ' + esc(TIPS[n + 1]) : ''}</div>
+      <div class="row" style="justify-content:center;margin-top:14px">${n < 7 ? `<button class="btn btn-primary" id="nx">المرحلة التالية: ${esc(C.STAGES[n].title)}</button>` : `<button class="btn btn-gold" id="nx">افتحي نتائج التحقيق</button>`}<button class="btn btn-ghost" id="map">الخريطة</button></div></div>`;
     $('#nx').onclick = () => n < 7 ? go('stage', n + 1) : go('report');
     $('#map').onclick = () => go('map');
   }
-
   /* ----- التقرير والخطة العلاجية ----- */
   function playerAnswers(i) { return S.answers.filter(a => a.player === i); }
   function ensurePlans() {
@@ -321,7 +349,7 @@
   }
 
   VIEWS.report = function (pi) {
-    if (S.answers.length < 25) return go('map');
+    if (S.answers.length < 25 * S.players.length) return go('map');
     pi = pi || 0; setScene('img/stage-08.webp', true); ensurePlans();
     const ans = playerAnswers(pi), m = A.mastery(ans), o = A.overall(ans), plan = S.plans[pi];
     const vdone = S.verify && S.verify[pi];
@@ -331,7 +359,7 @@
     app.innerHTML = `
     ${S.players.length > 1 ? `<div class="row no-print" role="tablist" style="margin-bottom:12px">${S.players.map((p, i) => `<button role="tab" aria-selected="${i === pi}" class="btn ${i === pi ? 'btn-primary' : 'btn-ghost'}" data-p="${i}">تقرير ${esc(p.name)}</button>`).join('')}</div>` : ''}
     <div class="card solid">
-      <div class="luma-say"><img src="${LUMA.achievement}" alt="" aria-hidden="true"><div><span class="eyebrow">المرحلة 8 · نتائج التحقيق</span><h1 style="font-size:1.7rem;margin:0">تقرير المحققة ${esc(S.players[pi].name)}</h1><p class="muted" style="margin:0">${esc(S.players[pi].cls)} · ${S.mode === 'solo' ? 'لعب فردي' : S.mode === 'local' ? 'لعب جماعي محلي' : 'لعب عن بعد · غرفة ' + esc(S.room)}</p></div></div>
+      <div class="luma-say"><img src="${LUMA.achievement}" alt="" aria-hidden="true"><div><span class="eyebrow">المرحلة 8 · نتائج التحقيق</span><h1 style="font-size:1.7rem;margin:0">تقرير المحققة ${esc(S.players[pi].name)}</h1><p class="muted" style="margin:0">${esc(S.players[pi].cls)} · ${S.mode === 'solo' ? 'لعب فردي' : S.mode === 'local' ? 'لعب جماعي محلي' : 'لعب عن بعد · غرفة ' + esc(S.room)}</p><div class="bubble" style="margin-top:8px">${o.score >= 0.9 ? 'إنجاز مذهل! أنتِ خبيرة تعاملات رقمية حقيقية. 🌟' : o.score >= 0.7 ? 'عمل رائع! بقيت خطوات قليلة نتجاوزها معًا في خطتكِ. 💪' : 'أنا فخورة بمثابرتكِ! خطتكِ القصيرة ستجعلكِ أقوى. 🤝'}</div></div></div>
       <div class="kpis" style="margin-top:16px">
         <div class="kpi"><b>${ans.reduce((s, a) => s + a.points, 0)}</b><span>نقطة</span></div>
         <div class="kpi"><b>${Math.round(o.score * 100)}%</b><span>نسبة التحصيل</span></div>
@@ -341,7 +369,7 @@
 
     <section class="card solid" style="margin-top:16px" aria-labelledby="mh"><h2 id="mh">إتقانكِ لكل ناتج</h2>
       <div class="bars">${C.OUTCOMES.map(oc => { const r = m[oc.id]; const v = Math.round(r.score * 100); return `<div class="bar"><span>${esc(oc.short)}</span><span class="track" role="img" aria-label="${v}%"><i class="lv-${r.level}" style="width:${Math.max(v, 3)}%"></i></span><span><b>${v}%</b> <span class="pill ${r.level}">${esc(r.levelLabel)}</span></span></div>`; }).join('')}</div>
-      <p class="small muted" style="margin-top:10px">الصحيحة من المحاولة الأولى = درجة كاملة، وبعد «فهمت» = نصف درجة. متقنة 80% فأكثر.</p></section>
+      <p class="small muted" style="margin-top:10px">المحاولة الأولى = درجة كاملة، الثانية = نصف درجة، الثالثة = ربع درجة. متقنة 80% فأكثر.</p></section>
 
     <section class="card solid" style="margin-top:16px" aria-labelledby="ph"><h2 id="ph">خطتكِ العلاجية المختصرة</h2>
       ${!remote.agentOn ? '<p>أوقفت المعلمة وكيلة التشخيص مؤقتًا، فستراجعين الخطة معها في الفصل.</p>' : plan.length === 0 ? `<div class="luma-say"><img src="${LUMA.achievement}" alt="" aria-hidden="true"><div class="bubble">ممتاز! أتقنتِ النواتج الستة، فلا تحتاجين خطة علاجية. شاركي زميلاتكِ طريقتكِ في المذاكرة.</div></div>` :
@@ -398,18 +426,25 @@
     const k = ids.length - left.length + 1;
     app.innerHTML = `<div class="q-wrap"><div class="card solid">
       <div class="q-head"><span class="chip">سؤال تحقق ${k} من ${ids.length}</span><span class="chip">${esc(C.OUTCOMES.find(o => o.id === v.outcome).short)}</span>${S.players.length > 1 ? `<span class="turn">${esc(S.players[pi].name)}</span>` : ''}</div>
-      <h2 class="stem" id="stem">${esc(v.stem)}</h2><div class="timer run" style="--d:${cfg.DELAY_MS}ms" aria-hidden="true"><i></i></div>
+      <div class="luma-strip" aria-hidden="true"><img src="${LUMA.encourage}" alt=""><span>سؤال تحقق جديد. أنا واثقة بكِ!</span></div><h2 class="stem" id="stem">${esc(v.stem)}</h2><div class="timer run" style="--d:${cfg.DELAY_MS}ms" aria-hidden="true"><i></i></div>
       <div class="opts frozen" id="opts" role="group" aria-labelledby="stem">${ord.map((oi, j) => `<button class="opt" data-oi="${oi}" disabled><span class="k" aria-hidden="true">${j + 1}</span><span>${esc(v.options[oi].t)}</span></button>`).join('')}</div><div id="diag" aria-live="polite"></div></div>
-      <aside class="side-luma" aria-hidden="true"><img src="${LUMA.thinking}" alt=""><div class="bubble">سؤال جديد عن الفكرة نفسها. خذي وقتكِ.</div></aside></div>`;
+      <aside class="side-luma" aria-hidden="true"><img src="${LUMA.thinking}" alt=""><div class="bubble">سؤال جديد عن الفكرة نفسها. خذي وقتكِ، أنا واثقة بكِ!</div></aside></div>`;
     const opts = $('#opts'); let t0 = 0; C.sfx.tick(cfg.DELAY_MS);
     setTimeout(() => { opts.classList.add('show'); opts.classList.remove('frozen'); opts.querySelectorAll('.opt').forEach(b => b.disabled = false); t0 = performance.now(); opts.querySelector('.opt').focus(); }, cfg.DELAY_MS);
     const pick = btn => {
       if (!btn || btn.disabled) return; const oi = +btn.dataset.oi;
       S.vtmp[pi][v.id] = { chosen: oi, rt: Math.round(performance.now() - t0) }; save();
       opts.querySelectorAll('.opt').forEach(b => b.disabled = true); opts.classList.add('frozen');
-      opts.querySelector('[data-oi="0"]').classList.add('right'); if (oi !== 0) btn.classList.add('wrong');
+      btn.classList.add(oi === 0 ? 'right' : 'wrong');
       oi === 0 ? C.sfx.success() : C.sfx.soft();
-      $('#diag').innerHTML = `<div class="diag ${oi === 0 ? 'ok' : 'warn'}"><p style="margin:0 0 6px"><b>${oi === 0 ? 'صحيحة! تجاوزتِ هذه النقطة.' : 'ليست صحيحة هذه المرة.'}</b></p><div class="ans"><b>الإجابة الصحيحة:</b> ${esc(v.options[0].t)}</div><p class="small">${esc(v.explain)}</p><div class="row"><button class="btn btn-primary" id="nx">التالي ←</button><button class="page-ref" data-book="${firstPage(v.page)}">📖 ص${esc(v.page)}</button></div></div>`;
+      const item = plan.find(x => x.outcome === v.outcome);
+      const doneIds = item.verify.filter(id => S.vtmp[pi][id]);
+      const now = Math.round(doneIds.filter(id => S.vtmp[pi][id].chosen === 0).length / item.verify.length * 100);
+      const all = A.verifyResult(plan, S.vtmp[pi]);
+      $('#diag').innerHTML = `<div class="diag ${oi === 0 ? 'ok' : 'warn'}"><p style="margin:0 0 8px"><b>${oi === 0 ? '✅ صحيحة! تجاوزتِ هذه النقطة.' : '✋ ليست صحيحة هذه المرة.'}</b> ${oi === 0 ? esc(v.explain) : 'لن أكشف الإجابة؛ راجعي ص' + esc(v.page) + ' وستراجعها معكِ معلمتكِ.'}</p>
+        <h3 style="font-size:1rem;margin:6px 0">📈 تقييمكِ المحدّث</h3>
+        <div class="bars">${all.map(x => { const cur = x.outcome === v.outcome ? now : Math.round(x.verify.filter(id => S.vtmp[pi][id] && S.vtmp[pi][id].chosen === 0).length / x.verify.length * 100); const answered = x.verify.some(id => S.vtmp[pi][id]); return `<div class="bar"><span>${esc(x.title)}</span><span class="track" role="img" aria-label="قبل ${x.before}% والآن ${answered ? cur + '%' : 'لم تبدأ'}"><i class="lv-needs" style="width:${Math.max(x.before, 3)}%;opacity:.35;position:absolute"></i><i class="${cur >= 100 ? 'lv-mastered' : cur >= 50 ? 'lv-developing' : 'lv-needs'}" style="width:${answered ? Math.max(cur, 3) : 0}%"></i></span><span>قبل ${x.before}% ← <b>${answered ? cur + '%' : '…'}</b></span></div>`; }).join('')}</div>
+        <div class="row" style="margin-top:10px"><button class="btn btn-primary" id="nx">التالي ←</button><button class="page-ref" data-book="${firstPage(v.page)}">📖 ص${esc(v.page)}</button></div></div>`;
       $('#nx').focus(); $('#nx').onclick = () => go('verify', pi);
     };
     opts.addEventListener('click', e => pick(e.target.closest('.opt')));
@@ -480,8 +515,10 @@
   };
 
   /* ---------- بدء التشغيل ---------- */
-  $('#soundBtn').onclick = e => { const m = C.sfx.toggle(); e.currentTarget.textContent = m ? '🔇' : '🔊'; e.currentTarget.setAttribute('aria-label', m ? 'تشغيل الأصوات' : 'كتم الأصوات'); };
-  if (C.sfx.muted) $('#soundBtn').textContent = '🔇';
+  const sndUi = () => { const m = C.sfx.muted, b = $('#soundBtn'); b.querySelector('.ti').textContent = m ? '🔇' : '🔊'; b.setAttribute('aria-pressed', String(!m)); b.querySelector('.tl').textContent = m ? 'الصوت مكتوم' : 'الصوت'; };
+  $('#soundBtn').onclick = () => { C.sfx.toggle(); sndUi(); }; sndUi();
+  $('#homeBtn').onclick = () => go(S && S.players ? 'map' : 'welcome');
+  $('#bookBtn').onclick = () => { const q = document.querySelector('.q-tools [data-book], .plan-item [data-book]'); openBook(q ? +q.dataset.book : 98); };
   $('#brand').onclick = e => { e.preventDefault(); go(S && S.players ? 'map' : 'welcome'); };
   if (!C.sync.hasBackend()) remote.agentOn = !localStorage.getItem('csf2.agent.stopped.local');
   C.sync.get({ action: 'config' }).then(r => { if (r && typeof r.agentOn === 'boolean') { remote.agentOn = r.agentOn; remote.leaderboard = r.leaderboard !== false && cfg.LEADERBOARD; } });

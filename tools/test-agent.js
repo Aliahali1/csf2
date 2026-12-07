@@ -27,7 +27,10 @@ ok(A.diagnose({ q, attempt: 1, chosen: 1, rt: 900 }).code === 'rushed', 'تسر�
 ok(A.diagnose({ q, attempt: 1, chosen: 1, rt: 6000 }).code === 'misconception', 'خلط');
 ok(A.diagnose({ q, attempt: 2, chosen: 0, rt: 6000 }).code === 'recovered', 'تعلّم من التغذية');
 ok(A.diagnose({ q, attempt: 2, chosen: 2, rt: 6000 }).code === 'gap', 'فجوة');
-ok(A.diagnose({ q, attempt: 1, chosen: 1, rt: 6000 }).correct === q.options[0].t, 'يعرض الإجابة الصحيحة');
+ok(A.diagnose({ q, attempt: 3, chosen: 2, rt: 6000 }).code === 'unsolved', 'انتهاء المحاولات');
+['misconception','gap','unsolved','rushed'].forEach(c => { const d = [A.diagnose({ q, attempt: 1, chosen: 1, rt: 6000 }), A.diagnose({ q, attempt: 2, chosen: 1, rt: 6000 }), A.diagnose({ q, attempt: 3, chosen: 1, rt: 6000 }), A.diagnose({ q, attempt: 1, chosen: 1, rt: 500 })].find(x => x.code === c); ok(d && !JSON.stringify(d).includes(q.options[0].t), c + ' لا يكشف الإجابة'); });
+ok(A.itemScore({ attempts: [{ chosen: 1 }, { chosen: 2 }, { chosen: 0 }] }) === 0.25, 'درجة المحاولة الثالثة');
+ok(A.itemScore({ attempts: [{ chosen: 1 }, { chosen: 2 }, { chosen: 3 }] }) === 0, 'لم تُحل');
 
 // طالبة افتراضية: تخطئ في O5 وO6 وتصيب الباقي
 const ans = CSF.QUESTIONS.map(q => ({ qid: q.id, outcome: q.outcome, security: !!q.security, attempts: ['O5', 'O6'].includes(q.outcome) ? [{ chosen: 1, rt: 5000, tag: q.options[1].tag }, { chosen: 2, rt: 5000, tag: q.options[2].tag }] : [{ chosen: 0, rt: 4000 }] }));

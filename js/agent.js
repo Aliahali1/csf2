@@ -6,7 +6,7 @@
    ============================================================ */
 (function (root) {
   const CSF = (root.CSF = root.CSF || {});
-  const cfg = () => CSF.CONFIG || { MASTERY: { mastered: 0.8, developing: 0.5 }, RUSH_MS: 1800, VERIFY_PER_OUTCOME: 2, MAX_PLAN_OUTCOMES: 3 };
+  const cfg = () => CSF.CONFIG || { MASTERY: { mastered: 0.8, developing: 0.5 }, RUSH_MS: 1800, VERIFY_PER_OUTCOME: 2, MAX_PLAN_OUTCOMES: 3, MAX_ATTEMPTS: 3 };
 
   const TAGS = {
     'جزء-بدل-كل': 'أخذ جزء من المفهوم على أنه المفهوم كله',
@@ -31,22 +31,24 @@
      a = { q, attempt (1..), chosen (فهرس الخيار الأصلي، 0 = الصحيح), rt (مللي ثانية منذ ظهور الخيارات) } */
   function diagnose(a) {
     const q = a.q, ok = a.chosen === 0, opt = q.options[a.chosen] || {};
-    const correct = q.options[0].t;
+    const max = cfg().MAX_ATTEMPTS || 3;
     const rushed = a.rt != null && a.rt < cfg().RUSH_MS;
-    if (ok && a.attempt === 1) return { code: 'mastered', label: 'إتقان', tone: 'ok', text: rushed ? 'إجابة صحيحة وسريعة. ثبّتي الفكرة بقراءة الشرح.' : 'إجابة صحيحة من المحاولة الأولى.', correct, why: q.explain };
-    if (ok) return { code: 'recovered', label: 'تعلّم من التغذية الراجعة', tone: 'ok', text: 'صحّحتِ إجابتكِ بعد الشرح. هذا تعلّم حقيقي، وسأتابع هذا الناتج في الخطة.', correct, why: q.explain };
-    const tag = opt.tag || '';
-    if (a.attempt >= 2) return { code: 'gap', label: 'فجوة تحتاج علاجًا', tone: 'bad', text: 'الخطأ تكرر في هذا المفهوم، فسأضعه في خطتكِ العلاجية.', correct, why: q.explain, chosenWhy: opt.why, tag, tagLabel: TAGS[tag] || '' };
-    if (rushed) return { code: 'rushed', label: 'تسرّع محتمل', tone: 'warn', text: 'اخترتِ بسرعة كبيرة بعد ظهور الخيارات. اقرئي السيناريو مرة أخرى بتأنٍّ.', correct, why: q.explain, chosenWhy: opt.why, tag, tagLabel: TAGS[tag] || '' };
-    return { code: 'misconception', label: 'خلط مفاهيمي', tone: 'warn', text: TAGS[tag] ? 'يبدو أن السبب: ' + TAGS[tag] + '.' : 'هذا الخيار غير صحيح.', correct, why: q.explain, chosenWhy: opt.why, tag, tagLabel: TAGS[tag] || '' };
+    const tag = opt.tag || '', tagLabel = TAGS[tag] || '';
+    if (ok && a.attempt === 1) return { code: 'mastered', label: 'إتقان', tone: 'ok', text: rushed ? 'إجابة صحيحة وسريعة. ثبّتي الفكرة بقراءة الشرح.' : 'إجابة صحيحة من المحاولة الأولى.', why: q.explain };
+    if (ok) return { code: 'recovered', label: 'تعلّم من التغذية الراجعة', tone: 'ok', text: 'وصلتِ إلى الإجابة بنفسكِ بعد التلميح. هذا تعلّم حقيقي، وسأتابع هذا الناتج في خطتكِ.', why: q.explain };
+    if (a.attempt >= max) return { code: 'unsolved', label: 'يحتاج علاجًا', tone: 'bad', text: 'انتهت المحاولات الثلاث. لن أكشف الإجابة، سنعالج هذه الفكرة معًا في خطتكِ العلاجية.', chosenWhy: opt.why, tag, tagLabel };
+    if (a.attempt >= 2) return { code: 'gap', label: 'فجوة تحتاج تركيزًا', tone: 'bad', text: 'ما زال هناك خلط. اقرئي التلميح وصفحة الكتاب بتأنٍّ، ولديكِ محاولة أخيرة.', chosenWhy: opt.why, tag, tagLabel };
+    if (rushed) return { code: 'rushed', label: 'تسرّع محتمل', tone: 'warn', text: 'اخترتِ بسرعة كبيرة. اقرئي السيناريو مرة أخرى بتأنٍّ.', chosenWhy: opt.why, tag, tagLabel };
+    return { code: 'misconception', label: 'خلط مفاهيمي', tone: 'warn', text: tagLabel ? 'يبدو أن السبب: ' + tagLabel + '.' : 'هذا الخيار غير صحيح.', chosenWhy: opt.why, tag, tagLabel };
   }
 
   /* ---------- 2) قياس الإتقان لكل ناتج ----------
      answers: [{ qid, outcome, attempts:[{chosen, rt}], solved }]
-     الدرجة = 1 للصحيحة من الأولى، 0.5 بعد الشرح، 0 غير ذلك. */
+     الدرجة = 1 للأولى، 0.5 للثانية، 0.25 للثالثة، 0 إن لم تُحل. */
   function level(score) { const m = cfg().MASTERY; return score >= m.mastered ? 'mastered' : score >= m.developing ? 'developing' : 'needs'; }
   const LEVEL_LABEL = { mastered: 'متقنة', developing: 'نامية', needs: 'تحتاج علاجًا' };
-  function itemScore(a) { if (!a || !a.attempts || !a.attempts.length) return 0; if (a.attempts[0].chosen === 0) return 1; if (a.attempts[1] && a.attempts[1].chosen === 0) return 0.5; return 0; }
+  const W = [1, 0.5, 0.25];
+  function itemScore(a) { if (!a || !a.attempts) return 0; const i = a.attempts.findIndex(t => t.chosen === 0); return i >= 0 && i < W.length ? W[i] : 0; }
   function mastery(answers, outcomes) {
     const res = {};
     (outcomes || CSF.OUTCOMES).forEach(o => { res[o.id] = { id: o.id, n: 0, sum: 0, first: 0, tags: {} }; });
@@ -65,8 +67,9 @@
     const rts = answers.map(a => a.attempts[0] && a.attempts[0].rt).filter(x => x != null);
     const avgRt = rts.length ? rts.reduce((s, x) => s + x, 0) / rts.length : null;
     const recovered = answers.filter(a => a.attempts.length > 1 && a.attempts[a.attempts.length - 1].chosen === 0).length;
+    const unsolved = answers.filter(a => !a.attempts.some(t => t.chosen === 0)).length;
     const rushed = answers.filter(a => a.attempts[0] && a.attempts[0].chosen !== 0 && a.attempts[0].rt < cfg().RUSH_MS).length;
-    return { n: answers.length, first, firstRate: first / n, score, avgRt, recovered, rushed };
+    return { n: answers.length, first, firstRate: first / n, score, avgRt, recovered, rushed, unsolved };
   }
 
   /* ---------- 3) الخطة العلاجية المختصرة ---------- */
@@ -124,13 +127,13 @@
   /* ---------- 7) بطاقة الوكيلة (للإفصاح وللمعلمة) ---------- */
   const CARD = {
     name: 'لمى — وكيلة التشخيص',
-    version: '1.0.0',
+    version: '1.1.0',
     rows: [
       ['الغرض', 'تشخيص فهم الطالبة لنواتج الوحدة الثالثة أثناء اللعب، وبناء خطة علاجية مختصرة من الكتاب المدرسي، والتحقق من أثرها، وإبلاغ المعلمة.'],
       ['المجال', 'التقويم البنائي ودعم المتعلم.'],
       ['المستخدمات', 'الطالبات (قاصرات) أثناء اللعب، والمعلمة في لوحة المتابعة.'],
       ['طريقة العمل', 'قواعد ثابتة معلنة (لا نموذج لغوي ولا تعلّم آلي). كل تشخيص يمكن تفسيره: الخيار المختار، وزمن الإجابة، وعدد المحاولات.'],
-      ['الاستقلالية', 'محدودة: تنفّذ إجراءات تعليمية محددة مسبقًا (تغذية راجعة، خطة من الكتاب، أسئلة تحقق) ولا تتخذ قرارًا تقويميًا نهائيًا. قرار الإحالة والمعالجة الصفية للمعلمة.'],
+      ['الاستقلالية', 'محدودة: تنفّذ إجراءات تعليمية محددة مسبقًا (تغذية راجعة وتلميحات دون كشف الإجابة، خطة من الكتاب، أسئلة تحقق) ولا تتخذ قرارًا تقويميًا نهائيًا. قرار الإحالة والمعالجة الصفية للمعلمة.'],
       ['الأثر المحتمل', 'متوسط: يوجّه مسار المراجعة، ولا يدخل في الدرجات الرسمية.'],
       ['البيانات', 'الاسم الأول والفصل والإجابات وأزمنتها فقط. تُحفظ على الجهاز وفي جدول Google الخاص بالمعلمة. لا تُرسل إلى أي خدمة ذكاء اصطناعي. مدة الحفظ: فصل دراسي واحد.'],
       ['الإشراف البشري', 'المعلمة تستطيع إيقاف الوكيلة فورًا، وتعتمد أو تعدّل كل تقرير علاج، ومسح البيانات.'],
