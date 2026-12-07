@@ -23,7 +23,7 @@
   function rng(seed) { let h = 2166136261; for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return () => { h += 0x6D2B79F5; let t = h; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   function order(seed, n) { const r = rng(seed), a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
   const firstPage = p => parseInt(String(p).match(/\d{2,3}/)[0], 10);
-  function setScene(img, dim) { scene.style.backgroundImage = img ? `url("${img}")` : 'none'; scene.classList.toggle('dim', !!dim); }
+  function setScene(img, dim) { scene.style.backgroundImage = img ? `url("${img}")` : 'none'; scene.classList.toggle('dim', !!dim); scene.classList.toggle('vivid', !dim && /show-stage|adventure-world/.test(img || '')); }
   function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
   function confetti() {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -37,7 +37,7 @@
     const el = $('#topStats');
     if (!S || !S.players) { el.innerHTML = ''; return; }
     const pts = S.players.map((p, i) => S.answers.filter(a => a.player === i).reduce((s, a) => s + (a.points || 0), 0));
-    el.innerHTML = S.players.map((p, i) => `<span class="chip"><span aria-hidden="true">⭐</span> ${esc(p.name.split(' ')[0])}: ${pts[i]}</span>`).join('') + `<span class="chip gold"><span aria-hidden="true">🧭</span> ${Math.min(...S.players.map((_, i) => playerAnswers(i).length))}/${C.QUESTIONS.length} محطة</span>`;
+    el.innerHTML = S.players.map((p, i) => { const k = streakOf(i); return `<span class="chip score-chip"><span aria-hidden="true">⭐</span> ${esc(p.name.split(' ')[0])}: <b>${pts[i]}</b></span>${k >= 2 ? `<span class="chip streak" title="إجابات صحيحة متتالية من أول محاولة"><span aria-hidden="true">🔥</span> ×${k}</span>` : ''}`; }).join('') + `<span class="chip gold"><span aria-hidden="true">🧭</span> ${Math.min(...S.players.map((_, i) => playerAnswers(i).length))}/${C.QUESTIONS.length} محطة</span>`;
   }
 
   /* ---------- النوافذ ---------- */
@@ -76,7 +76,7 @@
 
   /* ----- الترحيب ----- */
   VIEWS.welcome = function () {
-    setScene('img/stage-01.webp');
+    setScene('img/adventure-world.webp');
     const resume = S && S.players && !S.finished;
     app.innerHTML = `
     <section class="hero">
@@ -88,7 +88,7 @@
         <h2 style="font-size:1.1rem;margin-top:6px">اختاري نمط اللعب</h2>
         <div class="modes" role="group" aria-label="أنماط اللعب">
           <button class="mode" data-mode="solo" aria-pressed="false"><span class="ico" aria-hidden="true">👤</span><b>فردي</b><span>تخوضين المحطات الـ ${C.QUESTIONS.length} وحدكِ.</span></button>
-          <button class="mode" data-mode="local" aria-pressed="false"><span class="ico" aria-hidden="true">👥</span><b>مع صديقتي هنا</b><span>على نفس الجهاز، سؤال لكل واحدة بالتناوب.</span></button>
+          <button class="mode" data-mode="local" aria-pressed="false"><span class="ico" aria-hidden="true">👥</span><b>مع صديقتي هنا</b><span>على نفس الجهاز، تجيب كل واحدة عن السؤال نفسه بدورها.</span></button>
           <button class="mode" data-mode="remote" aria-pressed="false"><img class="ico-img" src="img/icons/room.webp" alt="" aria-hidden="true"><b>مع صديقتي عن بعد</b><span>غرفة بكود من 6 أرقام وأسئلة متطابقة.</span></button>
         </div>
         <p class="small muted" style="margin-top:12px">لمى في هذه اللعبة <b>وكيلة تشخيص آلية</b> تعمل بقواعد ثابتة، وليست إنسانًا. <button class="linkish" id="disc" style="background:none;border:0;color:var(--violet-700);text-decoration:underline;min-height:44px">ماذا تجمع لمى ولماذا؟</button></p>
@@ -119,7 +119,7 @@
 
   /* ----- التسجيل ----- */
   VIEWS.register = function (mode) {
-    setScene('img/stage-01.webp', true);
+    setScene('img/adventure-world.webp', true);
     const two = mode === 'local';
     const clsOpts = '<option value="">اختاري الفصل</option>' + cfg.CLASSES.map(c => `<option>${esc(c)}</option>`).join('');
     app.innerHTML = `<div class="card" style="max-width:720px;margin:auto">
@@ -175,23 +175,35 @@
   const AFTER_RIGHT = ['رائع! دليل صحيح.', 'ممتاز! عقل محققة حقيقية.', 'أحسنتِ! استمري بهذا التركيز.', 'إجابة موفقة! أنا فخورة بكِ.'];
   const AFTER_WRONG = ['لا بأس، الخطأ دليل يقودنا للفهم.', 'اقتربتِ! اقرئي التلميح وحاولي مجددًا.', 'المحققة الذكية تتعلم من كل محاولة.'];
   const pick = a => a[Math.floor(Math.random() * a.length)];
+  /* مغامرة واستكشاف: دليل تجمعه المحققة عند إنهاء كل منطقة */
+  const FINDS = { 1: ['🗝️', 'مفتاح البوابة'], 2: ['📁', 'ملف المتجر'], 3: ['🔎', 'عدسة السوق'], 4: ['🛒', 'سلة المتسوقة'], 5: ['💳', 'بطاقة المختبر'], 6: ['🛡️', 'درع القلعة'], 7: ['🕵️', 'شارة كاشفة الاحتيال'] };
+  function streakOf(i) { const a = playerAnswers(i); let k = 0; for (let j = a.length - 1; j >= 0; j--) { if (a[j].attempts[0] && a[j].attempts[0].chosen === 0) k++; else break; } return k; }
   const TIPS = { 1: 'فكّري: هل التعامل يتم عبر الإنترنت؟', 2: 'اسألي دائمًا: من البائع؟ ومن المشتري؟', 3: 'ميّزي بين نوع السوق ونوع السلعة.', 4: 'تذكّري ترتيب الأزرار في متجر My giftshop.', 5: 'لكل وسيلة دفع خاصية تميزها.', 6: 'ابحثي عن القفل وحرف s.', 7: 'المبالغة والغرابة إشارتا تحذير.' };
 
   /* ----- الخريطة ----- */
   VIEWS.map = function () {
-    setScene('img/hero.webp', true);
+    setScene('img/adventure-world.webp');
     const doneCount = Object.keys(S.stageDone).length;
     const nextSt = C.STAGES.find(s => !S.stageDone[s.n]) || C.STAGES[7];
-    app.innerHTML = `<div class="map-head card solid"><img src="${doneCount >= 7 ? LUMA.achievement : LUMA.clue}" alt="" aria-hidden="true"><div><h1 style="font-size:1.5rem;margin:0">خريطة التحقيق في بوليفارد الرياض</h1><div class="bubble" style="margin-top:6px">${doneCount === 0 ? `مرحبًا يا ${esc(S.players.map(p => p.name.split(' ')[0]).join(' و'))}! نبدأ من «بوابة المحققة». أنا متحمسة!` : doneCount >= 7 ? 'أنهيتِ كل المراحل! افتحي «نتائج التحقيق» لترَي أوسمتكِ.' : `أحسنتِ! أنهيتِ ${doneCount} من 7 مراحل. التالية: «${esc(nextSt.title)}». ${esc(TIPS[nextSt.n] || '')}`}</div>${S.room ? `<p class="small muted" style="margin:6px 0 0">غرفة ${esc(S.room)}</p>` : ''}</div></div>
+    const seen = S.unlockSeen || 0, fresh = doneCount > seen && doneCount < 8 ? C.STAGES[Math.min(doneCount, 7)] : null;
+    S.unlockSeen = doneCount; save();
+    const finds = Object.keys(FINDS).map(k => { const got = !!S.stageDone[k]; return `<li class="find ${got ? 'got' : ''}" title="${got ? esc(FINDS[k][1]) : 'لم يُكتشف بعد'}"><span aria-hidden="true">${got ? FINDS[k][0] : '❔'}</span><small>${got ? esc(FINDS[k][1]) : '؟'}</small></li>`; }).join('');
+    app.innerHTML = `${fresh ? `<div class="unlock-banner" role="status"><span aria-hidden="true">🗺️</span> منطقة جديدة مفتوحة: <b>${esc(fresh.title)}</b></div>` : ''}
+      <section class="explore card solid" aria-label="تقدّم الاستكشاف"><div class="explore-top"><h2 class="adv-title">🧭 رحلة الاستكشاف</h2><span class="chip gold">اكتشفتِ ${Math.min(doneCount, 7)} من 7 مناطق</span></div>
+      <div class="explore-bar" aria-hidden="true"><i style="width:${Math.min(doneCount, 7) / 7 * 100}%"></i></div>
+      <div class="explore-row"><div style="flex:1"><h3 class="small" style="margin:10px 0 6px">🎒 حقيبة الاكتشافات</h3><ul class="finds">${finds}</ul></div>
+      <figure class="chest ${doneCount >= 7 ? 'open' : ''}"><img src="img/treasure.webp" alt=""><figcaption>${doneCount >= 7 ? 'الكنز جاهز! افتحيه في «نتائج التحقيق»' : 'كنز نهاية الرحلة 🔒'}</figcaption></figure></div></section>
+      <div class="map-head card solid"><img src="${doneCount >= 7 ? LUMA.achievement : LUMA.clue}" alt="" aria-hidden="true"><div><h1 style="font-size:1.5rem;margin:0">خريطة التحقيق في بوليفارد الرياض</h1><div class="bubble" style="margin-top:6px">${doneCount === 0 ? `مرحبًا يا ${esc(S.players.map(p => p.name.split(' ')[0]).join(' و'))}! نبدأ من «بوابة المحققة». أنا متحمسة!` : doneCount >= 7 ? 'أنهيتِ كل المراحل! افتحي «نتائج التحقيق» لترَي أوسمتكِ.' : `أحسنتِ! أنهيتِ ${doneCount} من 7 مراحل. التالية: «${esc(nextSt.title)}». ${esc(TIPS[nextSt.n] || '')}`}</div>${S.room ? `<p class="small muted" style="margin:6px 0 0">غرفة ${esc(S.room)}</p>` : ''}</div></div>
       <div class="path">${C.STAGES.map(s => {
         const qs = C.QUESTIONS.filter(q => q.stage === s.n);
         const done = !!S.stageDone[s.n];
         const open = s.n === 1 || S.stageDone[s.n - 1] || (s.n === 8 && doneCount >= 7);
         const st = done ? S.stageDone[s.n].stars : 0;
-        return `<button class="stage-tile ${done ? 'done' : ''}" data-s="${s.n}" ${open ? '' : 'disabled'} aria-label="المرحلة ${s.n}: ${esc(s.title)}${done ? '، مكتملة' : open ? '' : '، مقفلة'}">
+        return `<button class="stage-tile ${done ? 'done' : ''} ${fresh && fresh.n === s.n ? 'fresh' : ''} ${open ? 'open' : 'locked'}" data-s="${s.n}" ${open ? '' : 'disabled'} aria-label="المرحلة ${s.n}: ${esc(s.title)}${done ? '، مكتملة' : open ? '' : '، مقفلة'}">
           <span class="num" aria-hidden="true">${done ? '✓' : s.n}</span>${open ? '' : '<span class="lock" aria-hidden="true">🔒 مقفلة</span>'}
           <img src="img/thumb-0${s.n}.webp" alt="" loading="lazy"><span class="t"><b>${esc(s.title)}</b><span class="small muted">${s.n === 8 ? 'التقرير والخطة والأوسمة' : qs.length + ' محطات'}</span> ${done ? `<span class="stars" aria-hidden="true">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span>` : ''}</span></button>`;
       }).join('')}</div>`;
+    if (fresh) C.sfx.unlock();
     app.querySelectorAll('.stage-tile').forEach(b => b.onclick = () => { const n = +b.dataset.s; n === 8 ? go('report') : go('stage', n); });
   };
 
@@ -199,7 +211,8 @@
   VIEWS.stage = function (n) {
     const s = C.STAGES[n - 1]; setScene(s.img);
     app.innerHTML = `<div class="card" style="max-width:820px;margin:6vh auto 0">
-      <span class="eyebrow">المرحلة ${n} من 8</span><h1>${esc(s.title)}</h1>
+      <span class="eyebrow">🗺️ المنطقة ${n} من 8 · 🎤 الجولة ${n}</span><h1 class="show-title">${esc(s.title)}</h1>
+      ${FINDS[n] ? `<p class="small muted" style="margin-top:-4px">جائزة هذه الجولة: <b>${FINDS[n][0]} ${esc(FINDS[n][1])}</b> تُضاف إلى حقيبة اكتشافاتكِ.</p>` : ''}
       <div class="luma-say"><img src="${LUMA[s.luma] || LUMA.clue}" alt="" aria-hidden="true"><div class="bubble">${esc(s.story)}<br><b>💡 تلميح لمى:</b> ${esc(TIPS[n] || '')}</div></div>
       <ul class="rules small"><li>⏳ اقرئي السيناريو أولًا، فالخيارات تظهر بعد 3 ثوانٍ.</li><li>🔁 لديكِ 3 محاولات لكل سؤال، وأنتِ من تصل إلى الإجابة.</li><li>📖 زر الكتاب يفتح الصفحة المرتبطة بالسؤال.</li>${S.mode === 'local' ? '<li>👥 تجيب كل طالبة عن السؤال نفسه بدورها.</li>' : ''}</ul>
       <div class="row"><button class="btn btn-primary" id="start">ابدئي المرحلة</button><button class="btn btn-ghost" id="map">الخريطة</button></div></div>`;
@@ -213,7 +226,7 @@
     return null;
   }
   VIEWS.question = function (n, fromTurn) {
-    const s = C.STAGES[n - 1]; setScene(s.img, true);
+    const s = C.STAGES[n - 1]; setScene('img/show-stage.webp');
     const nx = nextPending(n);
     if (!nx) return stageComplete(n);
     const { q, player } = nx;
@@ -224,25 +237,29 @@
     const rec = { qid: q.id, outcome: q.outcome, stage: n, security: !!q.security, player, attempts: [], points: 0 };
     let shownAt = 0; const timers = [];
     const pname = S.players[player].name.split(' ')[0];
-    app.innerHTML = `<div class="q-wrap"><div class="card solid">
+    app.innerHTML = `<div class="q-wrap"><div class="card solid show-card"><span class="beam b1" aria-hidden="true"></span><span class="beam b2" aria-hidden="true"></span>
       <div class="luma-strip" aria-hidden="true"><img id="stripLuma" src="${LUMA.thinking}" alt=""><span id="stripSay">${esc(pick(CHEER))}</span></div>
       <div class="progress" aria-hidden="true"><i style="width:${idx / C.QUESTIONS.length * 100}%"></i></div>
       <div class="q-head"><span class="chip">المحطة ${idx + 1} من ${C.QUESTIONS.length}</span><span class="chip">${esc(s.title)}</span>${two && S.mode === 'local' ? `<span class="turn">دور: ${esc(S.players[player].name)}</span>` : ''}<span class="chip" id="tries">المحاولات: ${MAX}</span></div>
       <h2 class="stem" id="stem">${esc(q.stem)}</h2>
       <div class="q-tools"><button class="tool-btn" data-book="${firstPage(q.page)}"><span class="ti" aria-hidden="true">📖</span><span class="tl">الكتاب ص${esc(q.page)}</span></button><button class="tool-btn" id="hintBtn"><span class="ti" aria-hidden="true">💡</span><span class="tl">تلميح لمى</span></button><button class="tool-btn" id="readBtn"><span class="ti" aria-hidden="true">🔊</span><span class="tl">اقرئي لي</span></button></div>
       <div class="timer" id="timer" style="--d:${cfg.DELAY_MS}ms" aria-hidden="true"><i></i></div>
+      <div class="countdown" id="cdown" aria-hidden="true"></div>
       <p class="wait-note" id="wait" aria-live="polite">اقرئي السيناريو بتأنٍّ… تظهر الخيارات بعد 3 ثوانٍ.</p>
       <div class="opts frozen" id="opts" role="group" aria-labelledby="stem">${ord.map((oi, k) => `<button class="opt" data-oi="${oi}" disabled><span class="k" aria-hidden="true">${k + 1}</span><span>${esc(q.options[oi].t)}</span></button>`).join('')}</div>
       <div id="diag" aria-live="polite"></div>
     </div>
-    <aside class="side-luma" aria-hidden="true"><img id="sideLuma" src="${LUMA.thinking}" alt=""><div class="bubble" id="sideSay">${esc(TIPS[n] || pick(CHEER))}</div></aside></div>`;
+    <aside class="side-luma" aria-hidden="true"><span class="host-tag">🎤 مقدّمة البرنامج: لمى</span><img id="sideLuma" src="${LUMA.thinking}" alt=""><div class="bubble" id="sideSay">${esc(TIPS[n] || pick(CHEER))}</div></aside></div>`;
     const opts = $('#opts');
     const say = (img, txt) => { $('#sideLuma').src = img; $('#sideSay').textContent = txt; $('#stripLuma').src = img; $('#stripSay').textContent = txt; };
     $('#hintBtn').onclick = () => { rec.hint = true; say(LUMA.clue, '💡 ' + q.hint); toast('💡 ' + q.hint); };
     $('#readBtn').onclick = () => C.a11y && C.a11y.speak(q.stem + '. ' + [...opts.querySelectorAll('.opt:not(.struck)')].map((b, i) => (i + 1) + ': ' + b.innerText.replace(/^\d+\s*/, '')).join('. '));
     function unlock() { opts.classList.add('show'); opts.classList.remove('frozen'); opts.querySelectorAll('.opt').forEach(b => { if (!b.classList.contains('struck')) b.disabled = false; }); shownAt = performance.now(); const f = opts.querySelector('.opt:not([disabled])'); f && f.focus(); }
     function reveal() {
-      $('#timer').classList.add('run'); C.sfx.tick(cfg.DELAY_MS);
+      $('#timer').classList.add('run'); C.sfx.tick(cfg.DELAY_MS); C.sfx.drum && C.sfx.drum(cfg.DELAY_MS);
+      const cd = $('#cdown'), secs = Math.round(cfg.DELAY_MS / 1000);
+      for (let i = 0; i < secs; i++) timers.push(setTimeout(() => { if (!cd) return; cd.textContent = secs - i; cd.classList.remove('pop'); void cd.offsetWidth; cd.classList.add('pop'); }, i * 1000));
+      timers.push(setTimeout(() => { if (cd) { cd.textContent = ''; cd.classList.remove('pop'); } }, cfg.DELAY_MS));
       timers.push(setTimeout(() => { unlock(); $('#wait').textContent = 'اختاري إجابتكِ.'; }, cfg.DELAY_MS));
     }
     function choose(btn) {
@@ -259,6 +276,9 @@
         rec.points = cfg.POINTS[attempt - 1] || 0;
         say(LUMA.achievement, attempt === 1 ? pick(AFTER_RIGHT) : 'أحسنتِ! وصلتِ إليها بنفسكِ، هكذا يتعلم المحققون.');
         S.answers.push(rec); save(); topStats();
+        const card = app.querySelector('.show-card'); card && card.classList.add('win');
+        const k = streakOf(player);
+        if (attempt === 1) { C.sfx.applause && C.sfx.applause(); const ap = document.createElement('div'); ap.className = 'applause'; ap.setAttribute('aria-hidden', 'true'); ap.textContent = k >= 3 ? `👏 🔥 سلسلة ${k}!` : '👏 تصفيق!'; card && card.appendChild(ap); setTimeout(() => ap.remove(), 1600); if (k === 3 || k === 5 || k === 10) confetti(); }
         doneBox(dg, true);
       } else {
         btn.classList.add('wrong'); C.sfx.soft();
@@ -323,7 +343,7 @@
     const first = ans.filter(a => a.attempts[0].chosen === 0).length;
     const stars = first === ans.length ? 3 : first >= ans.length / 2 ? 2 : 1;
     S.stageDone[n] = { stars, at: new Date().toISOString() }; save();
-    C.sfx.badge(); confetti();
+    C.sfx.badge(); C.sfx.applause && C.sfx.applause(); confetti();
     const s = C.STAGES[n - 1];
     const per = S.players.map((p, i) => { const a = ans.filter(x => x.player === i); return `${esc(p.name.split(' ')[0])}: ${a.filter(x => x.attempts[0].chosen === 0).length} من ${a.length}`; }).join(' · ');
     app.innerHTML = `<div class="card" style="max-width:640px;margin:6vh auto 0;text-align:center">
@@ -331,6 +351,7 @@
       <h1 style="font-size:1.7rem">أنهيتِ «${esc(s.title)}»</h1>
       <p class="stars" style="font-size:2.2rem" aria-label="${stars} من 3 نجوم">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p>
       <p>صحيحة من المحاولة الأولى: <b>${per}</b></p>
+      ${FINDS[n] ? `<div class="find-won" role="status"><span aria-hidden="true">${FINDS[n][0]}</span><div><small>اكتشافٌ جديد في حقيبتكِ</small><b>${esc(FINDS[n][1])}</b></div></div>` : ''}
       <div class="bubble" style="text-align:start">${stars === 3 ? 'مذهل! كل الأدلة صحيحة من أول مرة. أنتِ محققة محترفة!' : stars === 2 ? 'عمل جميل! كل محاولة جعلتكِ أقوى.' : 'لا تقلقي، تعلّمتِ من كل محاولة، وسأساعدكِ في الخطة العلاجية.'} ${n < 7 ? '<br><b>💡 للمرحلة القادمة:</b> ' + esc(TIPS[n + 1]) : ''}</div>
       <div class="row" style="justify-content:center;margin-top:14px">${n < 7 ? `<button class="btn btn-primary" id="nx">المرحلة التالية: ${esc(C.STAGES[n].title)}</button>` : `<button class="btn btn-gold" id="nx">افتحي نتائج التحقيق</button>`}<button class="btn btn-ghost" id="map">الخريطة</button></div></div>`;
     $('#nx').onclick = () => n < 7 ? go('stage', n + 1) : go('report');
@@ -356,7 +377,7 @@
 
   VIEWS.report = function (pi) {
     if (S.answers.length < C.QUESTIONS.length * S.players.length) return go('map');
-    pi = pi || 0; setScene('img/stage-08.webp', true); ensurePlans();
+    pi = pi || 0; setScene('img/adventure-world.webp', true); ensurePlans();
     const ans = playerAnswers(pi), m = A.mastery(ans), o = A.overall(ans), plan = S.plans[pi];
     const vdone = S.verify && S.verify[pi];
     const vr = vdone ? A.verifyResult(plan, S.verify[pi]) : null;
@@ -373,7 +394,8 @@
     </nav>
     ${S.players.length > 1 ? `<div class="row no-print" role="tablist" style="margin-bottom:12px">${S.players.map((p, i) => `<button role="tab" aria-selected="${i === pi}" class="btn ${i === pi ? 'btn-primary' : 'btn-ghost'}" data-p="${i}">تقرير ${esc(p.name)}</button>`).join('')}</div>` : ''}
     <div class="card solid">
-      <div class="luma-say"><img src="${LUMA.achievement}" alt="" aria-hidden="true"><div><span class="eyebrow">المرحلة 8 · نتائج التحقيق</span><h1 style="font-size:1.7rem;margin:0">تقرير المحققة ${esc(S.players[pi].name)}</h1><p class="muted" style="margin:0">${esc(S.players[pi].cls)} · ${S.mode === 'solo' ? 'لعب فردي' : S.mode === 'local' ? 'لعب جماعي محلي' : 'لعب عن بعد · غرفة ' + esc(S.room)}</p><div class="bubble" style="margin-top:8px">${o.score >= 0.9 ? 'إنجاز مذهل! أنتِ خبيرة تعاملات رقمية حقيقية. 🌟' : o.score >= 0.7 ? 'عمل رائع! بقيت خطوات قليلة نتجاوزها معًا في خطتكِ. 💪' : 'أنا فخورة بمثابرتكِ! خطتكِ القصيرة ستجعلكِ أقوى. 🤝'}</div></div></div>
+      <img class="report-chest" src="img/treasure.webp" alt="" aria-hidden="true">
+      <div class="luma-say"><img src="${LUMA.achievement}" alt="" aria-hidden="true"><div><span class="eyebrow">🏁 نهاية الرحلة · كنز التحقيق</span><h1 style="font-size:1.7rem;margin:0">تقرير المحققة ${esc(S.players[pi].name)}</h1><p class="muted" style="margin:0">${esc(S.players[pi].cls)} · ${S.mode === 'solo' ? 'لعب فردي' : S.mode === 'local' ? 'لعب جماعي محلي' : 'لعب عن بعد · غرفة ' + esc(S.room)}</p><div class="bubble" style="margin-top:8px">${o.score >= 0.9 ? 'إنجاز مذهل! أنتِ خبيرة تعاملات رقمية حقيقية. 🌟' : o.score >= 0.7 ? 'عمل رائع! بقيت خطوات قليلة نتجاوزها معًا في خطتكِ. 💪' : 'أنا فخورة بمثابرتكِ! خطتكِ القصيرة ستجعلكِ أقوى. 🤝'}</div></div></div>
       <div class="kpis" style="margin-top:16px">
         <div class="kpi"><b>${ans.reduce((s, a) => s + a.points, 0)}</b><span>نقطة</span></div>
         <div class="kpi"><b>${Math.round(o.score * 100)}%</b><span>نسبة التحصيل</span></div>
