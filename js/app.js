@@ -1,0 +1,490 @@
+/* ============================================================
+   واجهة الطالبة — مغامرات التعاملات الرقمية
+   ============================================================ */
+(function () {
+  const C = window.CSF, cfg = C.CONFIG, A = C.agent;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const app = $('#app'), scene = $('#scene');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const KEY = 'csf2.session';
+  const LUMA = { welcome: 'img/luma-welcome.webp', thinking: 'img/luma-thinking.webp', clue: 'img/luma-clue.webp', encourage: 'img/luma-encourage.webp', achievement: 'img/luma-achievement.webp', goodbye: 'img/luma-goodbye.webp', detective: 'img/luma-detective.webp' };
+  const BADGES = {
+    expert: { em: '🏆', name: 'وسام خبير التعاملات الرقمية', rule: 'إكمال المحطات الـ 25 بنسبة تحصيل 90% فأكثر', cert: 'لإكمالها كافة محطات التجارة الإلكترونية بنجاح وإتقان مفاهيم السوق الرقمي والدفع الإلكتروني بنسبة تحصيل تفوق 90%.' },
+    explorer: { em: '💡', name: 'وسام المتمكنة الذكية', rule: 'الاستفادة من بطاقات التغذية الراجعة و«فهمت» لتعديل 3 أسئلة على الأقل', cert: 'لإتقانها مهارة التعلم الذاتي والتأمل، وعودتها الذكية لصفحات الكتاب المدرسي واستفادتها الفعالة من الشرح والتغذية الراجعة لتعديل الإجابة.' },
+    shield: { em: '🛡️', name: 'وسام حارس الأمان الرقمي', rule: 'الإجابة الصحيحة من المحاولة الأولى على كل أسئلة الاحتيال وإشارات الثقة وhttps', cert: 'لتمييزها الدقيق لإشارات الثقة، وتعرفها الفوري على بروتوكولات التشفير والاتصال الآمن SSL/HTTPS، وكشفها المحترف لروابط ورسائل الاحتيال.' },
+    coop: { em: '🤝', name: 'وسام الروح التعاونية', rule: 'تقييم 5/5 من الزميلة في اللعب الجماعي', cert: 'لتميزها في مهارات التواصل والعمل الجماعي، وتفاعلها المثالي والداعم مع زميلتها في النمط التنافسي والتشاركي داخل اللعبة.' },
+    speed: { em: '⚡', name: 'وسام السرعة والدقة', rule: 'متوسط زمن أقل من 5 ثوانٍ مع دقة أعلى من 85%', cert: 'لقدرتها العالية على التحليل واتخاذ القرار السريع، وتحقيقها أعلى معدلات الاستجابة والدقة في الإجابة على التحديات.' }
+  };
+  let S = C.store.rd(KEY, null);
+  let remote = { agentOn: true, leaderboard: cfg.LEADERBOARD };
+  const save = () => C.store.wr(KEY, S);
+
+  /* ---------- أدوات ---------- */
+  function rng(seed) { let h = 2166136261; for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return () => { h += 0x6D2B79F5; let t = h; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function order(seed, n) { const r = rng(seed), a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  const firstPage = p => parseInt(String(p).match(/\d{2,3}/)[0], 10);
+  function setScene(img, dim) { scene.style.backgroundImage = img ? `url("${img}")` : 'none'; scene.classList.toggle('dim', !!dim); }
+  function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const box = document.createElement('div'); box.className = 'confetti'; box.setAttribute('aria-hidden', 'true');
+    const cols = ['#7c3aed', '#ec4899', '#f59e0b', '#10b981', '#8b5cf6'];
+    for (let i = 0; i < 70; i++) { const b = document.createElement('i'); b.style.left = Math.random() * 100 + '%'; b.style.background = cols[i % cols.length]; b.style.animationDuration = 1.8 + Math.random() * 1.6 + 's'; b.style.animationDelay = Math.random() * .5 + 's'; box.appendChild(b); }
+    document.body.appendChild(box); setTimeout(() => box.remove(), 4000);
+  }
+  function focusMain() { const h = app.querySelector('h1,h2'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: false }); } window.scrollTo(0, 0); }
+  function topStats() {
+    const el = $('#topStats');
+    if (!S || !S.players) { el.innerHTML = ''; return; }
+    const pts = S.players.map((p, i) => S.answers.filter(a => a.player === i).reduce((s, a) => s + (a.points || 0), 0));
+    el.innerHTML = S.players.map((p, i) => `<span class="chip">${esc(p.name.split(' ')[0])}: ${pts[i]} نقطة</span>`).join('') + `<span class="chip gold">${S.answers.length}/25 محطة</span>`;
+  }
+
+  /* ---------- النوافذ ---------- */
+  let lastFocus = null;
+  function modal(html, opts) {
+    closeModal(); lastFocus = document.activeElement;
+    const bg = document.createElement('div'); bg.className = 'modal-bg'; bg.id = 'modalBg';
+    bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">${html}</div>`;
+    document.body.appendChild(bg);
+    const m = bg.querySelector('.modal');
+    const f = m.querySelectorAll('button,a,input,select,textarea'); (f[0] || m).focus();
+    bg.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !(opts && opts.locked)) closeModal();
+      if (e.key === 'Tab') { const items = [...m.querySelectorAll('button:not([disabled]),a,input,select,textarea')]; if (!items.length) return; const i = items.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); items[items.length - 1].focus(); } else if (!e.shiftKey && i === items.length - 1) { e.preventDefault(); items[0].focus(); } }
+    });
+    return m;
+  }
+  function closeModal() { const b = $('#modalBg'); if (b) b.remove(); if (lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch (e) {} }
+
+  /* ---------- عارض صفحات الكتاب ---------- */
+  function openBook(page) {
+    let p = Math.min(126, Math.max(98, page));
+    const d = document.createElement('div'); d.className = 'drawer'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'كتاب المهارات الرقمية');
+    const prevFocus = document.activeElement;
+    const draw = () => { d.innerHTML = `<header><b style="flex:1">📖 كتاب الطالبة — صفحة ${p}</b><button class="icon-btn" data-k="next" aria-label="الصفحة التالية" ${p >= 126 ? 'disabled' : ''}>›</button><button class="icon-btn" data-k="prev" aria-label="الصفحة السابقة" ${p <= 98 ? 'disabled' : ''}>‹</button><button class="icon-btn" data-k="x" aria-label="إغلاق الكتاب">✕</button></header><div class="pg"><img src="book/p${p}.webp" alt="صفحة ${p} من كتاب المهارات الرقمية، الوحدة الثالثة" loading="lazy"></div>`; d.querySelector('[data-k=x]').focus(); };
+    d.addEventListener('click', e => { const k = e.target.closest('button') && e.target.closest('button').dataset.k; if (k === 'x') { d.remove(); prevFocus && prevFocus.focus(); } if (k === 'next') { p++; draw(); } if (k === 'prev') { p--; draw(); } });
+    d.addEventListener('keydown', e => { if (e.key === 'Escape') { d.remove(); prevFocus && prevFocus.focus(); } });
+    document.body.appendChild(d); draw();
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-book]'); if (b) openBook(+b.dataset.book); });
+
+  /* ================= الشاشات ================= */
+  function go(view, arg) { closeModal(); (VIEWS[view] || VIEWS.welcome)(arg); topStats(); focusMain(); }
+
+  const VIEWS = {};
+
+  /* ----- الترحيب ----- */
+  VIEWS.welcome = function () {
+    setScene('img/stage-01.webp');
+    const resume = S && S.players && !S.finished;
+    app.innerHTML = `
+    <section class="hero">
+      <div class="card">
+        <span class="eyebrow">التقييم القائم على التلعيب · الوحدة الثالثة</span>
+        <h1>${esc(cfg.TITLE)}</h1>
+        <p class="lead">${esc(cfg.SUBTITLE)}. رافقي <b>لمى</b> في 8 مراحل و25 محطة، واكشفي أسرار التسوق الآمن عبر الإنترنت.</p>
+        ${resume ? `<div class="bubble" style="margin-bottom:14px">لديكِ رحلة محفوظة باسم <b>${esc(S.players.map(p => p.name).join(' و'))}</b>. <div class="row" style="margin-top:8px"><button class="btn btn-primary" id="resume">أكملي الرحلة</button><button class="btn btn-ghost" id="restart">رحلة جديدة</button></div></div>` : ''}
+        <h2 style="font-size:1.1rem;margin-top:6px">اختاري نمط اللعب</h2>
+        <div class="modes" role="group" aria-label="أنماط اللعب">
+          <button class="mode" data-mode="solo" aria-pressed="false"><span class="ico" aria-hidden="true">👤</span><b>فردي</b><span>تخوضين المحطات الـ 25 وحدكِ.</span></button>
+          <button class="mode" data-mode="local" aria-pressed="false"><span class="ico" aria-hidden="true">👥</span><b>مع صديقتي هنا</b><span>على نفس الجهاز، سؤال لكل واحدة بالتناوب.</span></button>
+          <button class="mode" data-mode="remote" aria-pressed="false"><span class="ico" aria-hidden="true">🌐</span><b>مع صديقتي عن بعد</b><span>غرفة بكود من 6 أرقام وأسئلة متطابقة.</span></button>
+        </div>
+        <p class="small muted" style="margin-top:12px">لمى في هذه اللعبة <b>وكيلة تشخيص آلية</b> تعمل بقواعد ثابتة، وليست إنسانًا. <button class="linkish" id="disc" style="background:none;border:0;color:var(--violet-700);text-decoration:underline;min-height:44px">ماذا تجمع لمى ولماذا؟</button></p>
+      </div>
+      <img class="hero-luma" src="${LUMA.welcome}" alt="لمى، المحققة التقنية بحجابها البنفسجي، تلوّح بالترحيب">
+    </section>`;
+    app.querySelectorAll('.mode').forEach(b => b.onclick = () => { C.sfx.unlockAudio(); C.sfx.click(); go('register', b.dataset.mode); });
+    $('#disc').onclick = disclosure;
+    if (resume) { $('#resume').onclick = () => go('map'); $('#restart').onclick = () => { if (confirmBox()) { S = null; localStorage.removeItem(KEY); go('welcome'); } }; }
+  };
+  function confirmBox() { return window.confirm('ستبدأ رحلة جديدة وتُحذف الرحلة المحفوظة على هذا الجهاز. هل تريدين المتابعة؟'); }
+
+  function disclosure() {
+    modal(`<h2 id="mTitle">ماذا تفعل لمى؟</h2>
+      <p>لمى <b>وكيلة تشخيص آلية</b> بقواعد ثابتة، وليست إنسانًا ولا نموذج ذكاء اصطناعي توليدي.</p>
+      <ul>
+        <li>بعد كل إجابة تخبركِ بنوع الخطأ إن وُجد، وتعرض لكِ الإجابة الصحيحة وسببها مع صفحة الكتاب.</li>
+        <li>تقيس إتقانكِ لكل ناتج من نواتج الوحدة.</li>
+        <li>في النهاية تبني لكِ خطة علاجية قصيرة، وتسألكِ أسئلة جديدة لتتأكد أنكِ تجاوزتِ الصعوبة.</li>
+        <li>ترسل لمعلمتكِ تقريرًا. المعلمة هي صاحبة القرار، وتستطيع إيقاف لمى.</li>
+      </ul>
+      <p><b>ما يُحفظ:</b> اسمكِ الأول وفصلكِ وإجاباتكِ وأزمنتها فقط، على هذا الجهاز وفي جدول المعلمة، مدة ${esc(cfg.RETENTION)}. لا يُرسل شيء إلى أي خدمة ذكاء اصطناعي.</p>
+      <p><b>حقكِ:</b> أن تطلبي من معلمتكِ تصحيح بياناتكِ أو حذفها.</p>
+      <details><summary>بطاقة الوكيلة الكاملة</summary><table><tbody>${A.CARD.rows.map(r => `<tr><th scope="row">${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}</tbody></table></details>
+      <button class="btn btn-primary btn-got" id="ok">فهمت</button>`);
+    $('#ok').onclick = closeModal;
+  }
+
+  /* ----- التسجيل ----- */
+  VIEWS.register = function (mode) {
+    setScene('img/stage-01.webp', true);
+    const two = mode === 'local';
+    const clsOpts = '<option value="">اختاري الفصل</option>' + cfg.CLASSES.map(c => `<option>${esc(c)}</option>`).join('');
+    app.innerHTML = `<div class="card" style="max-width:720px;margin:auto">
+      <div class="luma-say" style="margin-bottom:16px"><img src="${LUMA.detective}" alt="" aria-hidden="true"><div class="bubble"><b>بطاقة المحققة.</b> اكتبي اسمكِ الأول واختاري فصلكِ لنبدأ.${two ? ' وتكتب صديقتكِ اسمها أيضًا.' : ''}</div></div>
+      <h1 style="font-size:1.6rem">${mode === 'solo' ? 'اللعب الفردي' : two ? 'اللعب مع صديقتي على نفس الجهاز' : 'اللعب مع صديقتي عن بعد'}</h1>
+      <form id="reg" novalidate>
+        <div class="field"><label for="n1">${two ? 'اسم الطالبة الأولى' : 'اسمكِ'}</label><input id="n1" autocomplete="given-name" maxlength="40" required></div>
+        <div class="field"><label for="c1">الفصل</label><select id="c1" required>${clsOpts}</select></div>
+        ${two ? `<div class="field"><label for="n2">اسم الطالبة الثانية</label><input id="n2" maxlength="40" required></div><div class="field"><label for="c2">فصلها</label><select id="c2" required>${clsOpts}</select></div>` : ''}
+        ${mode === 'remote' ? `<fieldset class="field" style="border:0;padding:0"><legend style="font-weight:600;color:var(--violet-900)">الغرفة</legend>
+          <div class="row"><label class="row"><input type="radio" name="rm" value="new" checked> إنشاء غرفة جديدة</label><label class="row"><input type="radio" name="rm" value="join"> الانضمام بكود</label></div>
+          <div class="field" id="joinBox" hidden><label for="code">كود الغرفة (6 أرقام)</label><input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" dir="ltr"></div></fieldset>` : ''}
+        <p class="err" id="err" role="alert"></p>
+        <div class="row"><button class="btn btn-primary" type="submit">ابدئي الرحلة</button><button class="btn btn-ghost" type="button" id="back">رجوع</button></div>
+      </form></div>`;
+    $('#back').onclick = () => go('welcome');
+    if (mode === 'remote') app.querySelectorAll('[name=rm]').forEach(r => r.onchange = () => { $('#joinBox').hidden = r.value !== 'join' || !r.checked; if (r.value === 'new' && r.checked) $('#joinBox').hidden = true; });
+    $('#reg').onsubmit = e => {
+      e.preventDefault();
+      const n1 = $('#n1').value.trim(), c1 = $('#c1').value;
+      if (n1.length < 2) return $('#err').textContent = 'اكتبي الاسم (حرفان على الأقل).';
+      if (!c1) return $('#err').textContent = 'اختاري الفصل من القائمة.';
+      const players = [{ name: n1, cls: c1 }];
+      if (two) { const n2 = $('#n2').value.trim(), c2 = $('#c2').value; if (n2.length < 2 || !c2) return $('#err').textContent = 'أكملي اسم الطالبة الثانية وفصلها.'; players.push({ name: n2, cls: c2 }); }
+      let room = '';
+      if (mode === 'remote') {
+        const join = app.querySelector('[name=rm]:checked').value === 'join';
+        if (join) { room = $('#code').value.trim(); if (!/^\d{6}$/.test(room)) return $('#err').textContent = 'كود الغرفة 6 أرقام.'; }
+        else room = String(Math.floor(100000 + Math.random() * 900000));
+      }
+      const sid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      S = { sid, mode, players, room, seed: room || sid, started: new Date().toISOString(), stage: 1, answers: [], stageDone: {}, finished: false };
+      save();
+      C.sync.send('Sessions', { sid, mode, room, name: players.map(p => p.name).join(' + '), cls: players.map(p => p.cls).join(' + ') });
+      if (mode === 'remote' && app.querySelector('[name=rm]:checked').value === 'new') return go('room');
+      go('map');
+    };
+  };
+
+  VIEWS.room = function () {
+    app.innerHTML = `<div class="card" style="max-width:640px;margin:auto;text-align:center">
+      <h1 style="font-size:1.5rem">غرفتكِ جاهزة</h1>
+      <p>أرسلي هذا الكود لصديقتكِ عبر منصة مدرستي، لتختار «الانضمام بكود».</p>
+      <div class="code-box" aria-label="كود الغرفة">${esc(S.room)}</div>
+      <p class="small muted" style="margin-top:10px">ستظهر لكما الأسئلة نفسها بالترتيب نفسه، وتُقارن نتيجتاكما بعد انتهاء كلٍّ منكما. الأسرع في الإجابات الصحيحة تكسب نقاط السرعة.</p>
+      <div class="row" style="justify-content:center"><button class="btn btn-ghost" id="copy">نسخ الكود</button><button class="btn btn-primary" id="go">إلى الخريطة</button></div></div>`;
+    $('#copy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(S.room); toast('نُسخ الكود'); };
+    $('#go').onclick = () => go('map');
+  };
+
+  /* ----- الخريطة ----- */
+  VIEWS.map = function () {
+    setScene('img/hero.webp', true);
+    const playable = C.STAGES.filter(s => s.n <= 7);
+    const doneCount = Object.keys(S.stageDone).length;
+    app.innerHTML = `<div class="map-head card solid"><img src="${LUMA.clue}" alt="" aria-hidden="true"><div><h1 style="font-size:1.5rem;margin:0">خريطة التحقيق في بوليفارد الرياض</h1><p class="muted" style="margin:0">أكملي المراحل بالترتيب. ${doneCount}/7 مراحل ${S.room ? ' · غرفة ' + esc(S.room) : ''}</p></div></div>
+      <div class="path">${C.STAGES.map(s => {
+        const qs = C.QUESTIONS.filter(q => q.stage === s.n);
+        const done = !!S.stageDone[s.n];
+        const open = s.n === 1 || S.stageDone[s.n - 1] || (s.n === 8 && doneCount >= 7);
+        const st = done ? S.stageDone[s.n].stars : 0;
+        return `<button class="stage-tile ${done ? 'done' : ''}" data-s="${s.n}" ${open ? '' : 'disabled'} aria-label="المرحلة ${s.n}: ${esc(s.title)}${done ? '، مكتملة' : open ? '' : '، مقفلة'}">
+          <span class="num" aria-hidden="true">${done ? '✓' : s.n}</span>${open ? '' : '<span class="lock" aria-hidden="true">🔒 مقفلة</span>'}
+          <img src="img/thumb-0${s.n}.webp" alt="" loading="lazy"><span class="t"><b>${esc(s.title)}</b><span class="small muted">${s.n === 8 ? 'التقرير والخطة والأوسمة' : qs.length + ' محطات'}</span> ${done ? `<span class="stars" aria-hidden="true">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span>` : ''}</span></button>`;
+      }).join('')}</div>`;
+    app.querySelectorAll('.stage-tile').forEach(b => b.onclick = () => { const n = +b.dataset.s; n === 8 ? go('report') : go('stage', n); });
+  };
+
+  /* ----- مقدمة المرحلة ----- */
+  VIEWS.stage = function (n) {
+    const s = C.STAGES[n - 1]; setScene(s.img);
+    app.innerHTML = `<div class="card" style="max-width:820px;margin:8vh auto 0">
+      <span class="eyebrow">المرحلة ${n} من 8</span><h1>${esc(s.title)}</h1>
+      <div class="luma-say"><img src="${LUMA[s.luma] || LUMA.clue}" alt="" aria-hidden="true"><div class="bubble">${esc(s.story)}</div></div>
+      <p class="small muted" style="margin-top:14px">في كل محطة: اقرئي السيناريو أولًا، تظهر الخيارات بعد ثانيتين. يمكنكِ الإجابة بالأرقام 1 إلى 4 من لوحة المفاتيح.</p>
+      <div class="row"><button class="btn btn-primary" id="start">ابدئي المرحلة</button><button class="btn btn-ghost" id="map">الخريطة</button></div></div>`;
+    $('#start').onclick = () => { C.sfx.unlockAudio(); S.stage = n; save(); go('question', n); };
+    $('#map').onclick = () => go('map');
+  };
+
+  /* ----- محطة السؤال ----- */
+  VIEWS.question = function (n) {
+    const s = C.STAGES[n - 1]; setScene(s.img, true);
+    const qs = C.QUESTIONS.filter(q => q.stage === n);
+    const q = qs.find(x => !S.answers.some(a => a.qid === x.id));
+    if (!q) return stageComplete(n);
+    const idx = C.QUESTIONS.indexOf(q);
+    const player = S.mode === 'local' ? idx % 2 : 0;
+    const ord = order(S.seed + q.id, 4);
+    const rec = { qid: q.id, outcome: q.outcome, stage: n, security: !!q.security, player, attempts: [], points: 0 };
+    let shownAt = 0, timers = [];
+    app.innerHTML = `<div class="q-wrap"><div class="card solid">
+      <div class="progress" aria-hidden="true"><i style="width:${S.answers.length / 25 * 100}%"></i></div>
+      <div class="q-head"><span class="chip">المحطة ${idx + 1} من 25</span><span class="chip">${esc(s.title)}</span>${S.mode === 'local' ? `<span class="turn">دور: ${esc(S.players[player].name)}</span>` : ''}<button class="page-ref" data-book="${firstPage(q.page)}" style="margin-inline-start:auto">📖 ص${esc(q.page)}</button></div>
+      <h2 class="stem" id="stem">${esc(q.stem)}</h2>
+      <div class="timer" id="timer" style="--d:${cfg.DELAY_MS}ms" aria-hidden="true"><i></i></div>
+      <p class="wait-note" id="wait" aria-live="polite">اقرئي السيناريو بتأنٍّ… تظهر الخيارات بعد ثانيتين.</p>
+      <div class="opts frozen" id="opts" role="group" aria-labelledby="stem">${ord.map((oi, k) => `<button class="opt" data-oi="${oi}" disabled><span class="k" aria-hidden="true">${k + 1}</span><span>${esc(q.options[oi].t)}</span></button>`).join('')}</div>
+      <div id="diag" aria-live="polite"></div>
+    </div>
+    <aside class="side-luma" aria-hidden="true"><img id="sideLuma" src="${LUMA.thinking}" alt=""><div class="bubble" id="sideSay">ركّزي على الكلمات المفتاحية في السيناريو.</div></aside></div>`;
+    const opts = $('#opts');
+    function reveal() {
+      const t = $('#timer'); t.classList.add('run'); C.sfx.tick(cfg.DELAY_MS);
+      timers.push(setTimeout(() => { opts.classList.add('show'); opts.classList.remove('frozen'); opts.querySelectorAll('.opt:not(.struck)').forEach(b => b.disabled = false); $('#wait').textContent = 'اختاري إجابتكِ.'; shownAt = performance.now(); const f = opts.querySelector('.opt:not([disabled])'); f && f.focus(); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? cfg.DELAY_MS : cfg.DELAY_MS));
+    }
+    function choose(btn) {
+      if (!btn || btn.disabled) return;
+      const oi = +btn.dataset.oi, rt = Math.round(performance.now() - shownAt);
+      const attempt = rec.attempts.length + 1;
+      const opt = q.options[oi];
+      rec.attempts.push({ chosen: oi, rt, tag: opt.tag || '' });
+      opts.querySelectorAll('.opt').forEach(b => b.disabled = true); opts.classList.add('frozen');
+      const dg = A.diagnose({ q, attempt, chosen: oi, rt });
+      C.sync.send('Attempts_Log', { sid: S.sid, name: S.players[player].name, cls: S.players[player].cls, mode: S.mode, room: S.room, stage: n, qid: q.id, outcome: q.outcome, attempt, chosen: opt.t, correct: oi === 0 ? 1 : 0, rt_ms: rt, diagnosis: dg.code, tag: opt.tag || '' });
+      if (oi === 0) {
+        btn.classList.add('right'); C.sfx.success();
+        rec.points = attempt === 1 ? cfg.POINTS.first : attempt === 2 ? cfg.POINTS.second : cfg.POINTS.after;
+        $('#sideLuma').src = LUMA.achievement; $('#sideSay').textContent = attempt === 1 ? 'رائع! دليل صحيح من أول مرة.' : 'أحسنتِ! هكذا يتعلم المحققون من الأدلة.';
+        S.answers.push(rec); save(); topStats();
+        showDiag(dg, true);
+      } else {
+        btn.classList.add('wrong'); C.sfx.soft();
+        $('#sideLuma').src = LUMA.encourage; $('#sideSay').textContent = 'لا بأس، الخطأ دليل يقودنا للفهم.';
+        if (attempt >= 2) {
+          // خطأ ثانٍ: تعرض لمى الإجابة الصحيحة وتكمل الطالبة
+          const right = opts.querySelector('[data-oi="0"]'); right.classList.add('right');
+          S.answers.push(rec); save(); topStats();
+          showDiag(dg, true);
+        } else setTimeout(() => feedbackModal(q, opt, dg, btn), 450);
+      }
+    }
+    function feedbackModal(q, opt, dg, btn) {
+      const m = modal(`<div class="luma-top"><img src="${LUMA.thinking}" alt=""><div><span class="eyebrow">بطاقة التغذية الراجعة</span><h2 id="mTitle" style="margin:0">لنفهم الفكرة معًا</h2></div></div>
+        ${remote.agentOn && dg.label ? `<p><span class="pill developing">تشخيص لمى: ${esc(dg.label)}</span> ${esc(dg.text)}</p>` : ''}
+        <div class="why-wrong"><b>لماذا «${esc(opt.t)}» غير صحيح؟</b><br>${esc(opt.why || 'هذا الخيار لا يطابق ما ورد في الكتاب.')}</div>
+        <div class="idea"><b>الفكرة العلمية:</b><br>${esc(q.explain)}</div>
+        <p class="small"><b>تلميح:</b> ${esc(q.hint)}</p>
+        <button class="page-ref" data-book="${firstPage(q.page)}">📖 المرجع: كتاب الطالبة، صفحة ${esc(q.page)}</button>
+        <button class="btn btn-gold btn-got" id="got">فهمت ✓</button>`, { locked: true });
+      $('#got', m).onclick = () => {
+        rec.usedFeedback = true; C.sfx.unlock(); closeModal();
+        btn.classList.remove('wrong'); btn.classList.add('struck');
+        opts.querySelectorAll('.opt').forEach(b => { if (!b.classList.contains('struck')) b.disabled = false; });
+        opts.classList.remove('frozen'); shownAt = performance.now();
+        $('#wait').textContent = 'الآن اختاري الإجابة الصحيحة بناءً على ما فهمتِه.';
+        const f = opts.querySelector('.opt:not([disabled])'); f && f.focus();
+      };
+    }
+    function showDiag(dg, done) {
+      const box = $('#diag');
+      const showAgent = remote.agentOn;
+      box.innerHTML = `<div class="diag ${dg.tone}">
+        ${showAgent ? `<p style="margin:0 0 4px"><span class="tag">تشخيص لمى</span><b>${esc(dg.label)}</b> — ${esc(dg.text)}</p>` : ''}
+        <div class="ans"><b>الإجابة الصحيحة:</b> ${esc(dg.correct)}</div>
+        <p class="small" style="margin:0 0 8px"><b>لماذا؟</b> ${esc(dg.why)}</p>
+        <div class="row"><button class="btn btn-primary" id="next">${C.QUESTIONS.filter(x => x.stage === n).every(x => x.id === q.id || S.answers.some(a => a.qid === x.id)) ? 'إنهاء المرحلة' : 'المحطة التالية'} ←</button><button class="page-ref" data-book="${firstPage(q.page)}">📖 ص${esc(q.page)}</button></div></div>`;
+      $('#next').focus(); $('#next').onclick = () => go('question', n);
+    }
+    opts.addEventListener('click', e => choose(e.target.closest('.opt')));
+    const keyH = e => { if (!document.body.contains(opts) || $('#modalBg')) return; const k = +e.key; if (k >= 1 && k <= 4) choose(opts.querySelectorAll('.opt')[k - 1]); };
+    document.addEventListener('keydown', keyH); const obs = new MutationObserver(() => { if (!document.body.contains(opts)) { document.removeEventListener('keydown', keyH); timers.forEach(clearTimeout); obs.disconnect(); } }); obs.observe(app, { childList: true });
+    reveal();
+  };
+
+  function stageComplete(n) {
+    const ans = S.answers.filter(a => a.stage === n);
+    const first = ans.filter(a => a.attempts[0].chosen === 0).length;
+    const stars = first === ans.length ? 3 : first >= ans.length / 2 ? 2 : 1;
+    S.stageDone[n] = { stars, at: new Date().toISOString() }; save();
+    C.sfx.badge(); confetti();
+    const s = C.STAGES[n - 1];
+    app.innerHTML = `<div class="card" style="max-width:640px;margin:8vh auto 0;text-align:center">
+      <img src="${LUMA.achievement}" alt="" aria-hidden="true" style="height:220px;margin:auto">
+      <h1 style="font-size:1.7rem">أنهيتِ «${esc(s.title)}»</h1>
+      <p class="stars" style="font-size:2rem" aria-label="${stars} من 3 نجوم">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p>
+      <p>صحيحة من المحاولة الأولى: <b>${first} من ${ans.length}</b></p>
+      <div class="row" style="justify-content:center">${n < 7 ? `<button class="btn btn-primary" id="nx">المرحلة التالية: ${esc(C.STAGES[n].title)}</button>` : `<button class="btn btn-gold" id="nx">افتحي نتائج التحقيق</button>`}<button class="btn btn-ghost" id="map">الخريطة</button></div></div>`;
+    $('#nx').onclick = () => n < 7 ? go('stage', n + 1) : go('report');
+    $('#map').onclick = () => go('map');
+  }
+
+  /* ----- التقرير والخطة العلاجية ----- */
+  function playerAnswers(i) { return S.answers.filter(a => a.player === i); }
+  function ensurePlans() {
+    S.plans = S.plans || {};
+    S.players.forEach((p, i) => { if (!S.plans[i]) S.plans[i] = A.plan(A.mastery(playerAnswers(i))); });
+    if (!S.reportSent) {
+      S.reportSent = true;
+      S.players.forEach((p, i) => {
+        const o = A.overall(playerAnswers(i)), b = A.badges({ answers: playerAnswers(i) });
+        S.badges = S.badges || {}; S.badges[i] = b;
+        C.sync.send('Solo_Attempts', { sid: S.sid, name: p.name, cls: p.cls, mode: S.mode, room: S.room, total_points: playerAnswers(i).reduce((s, a) => s + a.points, 0), score_pct: Math.round(o.score * 100), first_pct: Math.round(o.firstRate * 100), mastered_via_feedback: o.recovered, avg_rt_s: o.avgRt ? +(o.avgRt / 1000).toFixed(1) : '', badges: b.map(x => BADGES[x].name).join('، '), mastery: JSON.stringify(Object.fromEntries(Object.values(A.mastery(playerAnswers(i))).map(r => [r.id, Math.round(r.score * 100)]))), plan: S.plans[i].map(x => x.outcome).join(',') });
+        b.forEach(x => C.sync.send('Digital_Badges_Log', { sid: S.sid, name: p.name, cls: p.cls, badge: BADGES[x].name }));
+      });
+      if (S.mode !== 'solo') C.sync.send('Group_Sessions', { sid: S.sid, mode: S.mode === 'local' ? 'محلي' : 'عن بعد', room: S.room, student1: S.players[0].name, cls1: S.players[0].cls, student2: S.players[1] ? S.players[1].name : '', cls2: S.players[1] ? S.players[1].cls : '', score1: playerAnswers(0).reduce((s, a) => s + a.points, 0), score2: S.players[1] ? playerAnswers(1).reduce((s, a) => s + a.points, 0) : '' });
+      save();
+    }
+  }
+
+  VIEWS.report = function (pi) {
+    if (S.answers.length < 25) return go('map');
+    pi = pi || 0; setScene('img/stage-08.webp', true); ensurePlans();
+    const ans = playerAnswers(pi), m = A.mastery(ans), o = A.overall(ans), plan = S.plans[pi];
+    const vdone = S.verify && S.verify[pi];
+    const vr = vdone ? A.verifyResult(plan, S.verify[pi]) : null;
+    const won = (S.badges && S.badges[pi]) || A.badges({ answers: ans });
+    if (!S.celebrated) { S.celebrated = true; save(); C.sfx.badge(); confetti(); }
+    app.innerHTML = `
+    ${S.players.length > 1 ? `<div class="row no-print" role="tablist" style="margin-bottom:12px">${S.players.map((p, i) => `<button role="tab" aria-selected="${i === pi}" class="btn ${i === pi ? 'btn-primary' : 'btn-ghost'}" data-p="${i}">تقرير ${esc(p.name)}</button>`).join('')}</div>` : ''}
+    <div class="card solid">
+      <div class="luma-say"><img src="${LUMA.achievement}" alt="" aria-hidden="true"><div><span class="eyebrow">المرحلة 8 · نتائج التحقيق</span><h1 style="font-size:1.7rem;margin:0">تقرير المحققة ${esc(S.players[pi].name)}</h1><p class="muted" style="margin:0">${esc(S.players[pi].cls)} · ${S.mode === 'solo' ? 'لعب فردي' : S.mode === 'local' ? 'لعب جماعي محلي' : 'لعب عن بعد · غرفة ' + esc(S.room)}</p></div></div>
+      <div class="kpis" style="margin-top:16px">
+        <div class="kpi"><b>${ans.reduce((s, a) => s + a.points, 0)}</b><span>نقطة</span></div>
+        <div class="kpi"><b>${Math.round(o.score * 100)}%</b><span>نسبة التحصيل</span></div>
+        <div class="kpi"><b>${o.first}/${o.n}</b><span>صحيحة من أول محاولة</span></div>
+        <div class="kpi"><b>${o.avgRt ? (o.avgRt / 1000).toFixed(1) : '—'} ث</b><span>متوسط زمن التفكير</span></div>
+      </div></div>
+
+    <section class="card solid" style="margin-top:16px" aria-labelledby="mh"><h2 id="mh">إتقانكِ لكل ناتج</h2>
+      <div class="bars">${C.OUTCOMES.map(oc => { const r = m[oc.id]; const v = Math.round(r.score * 100); return `<div class="bar"><span>${esc(oc.short)}</span><span class="track" role="img" aria-label="${v}%"><i class="lv-${r.level}" style="width:${Math.max(v, 3)}%"></i></span><span><b>${v}%</b> <span class="pill ${r.level}">${esc(r.levelLabel)}</span></span></div>`; }).join('')}</div>
+      <p class="small muted" style="margin-top:10px">الصحيحة من المحاولة الأولى = درجة كاملة، وبعد «فهمت» = نصف درجة. متقنة 80% فأكثر.</p></section>
+
+    <section class="card solid" style="margin-top:16px" aria-labelledby="ph"><h2 id="ph">خطتكِ العلاجية المختصرة</h2>
+      ${!remote.agentOn ? '<p>أوقفت المعلمة وكيلة التشخيص مؤقتًا، فستراجعين الخطة معها في الفصل.</p>' : plan.length === 0 ? `<div class="luma-say"><img src="${LUMA.achievement}" alt="" aria-hidden="true"><div class="bubble">ممتاز! أتقنتِ النواتج الستة، فلا تحتاجين خطة علاجية. شاركي زميلاتكِ طريقتكِ في المذاكرة.</div></div>` :
+        `<p>بنت لمى هذه الخطة من أخطائكِ. تحتاج نحو 10 دقائق، ثم تجيبين ${plan.reduce((s, x) => s + x.verify.length, 0)} أسئلة جديدة لتتأكدي أنكِ تجاوزتِ الصعوبة.</p>
+        <div class="grid">${plan.map((x, k) => { const v = vr && vr[k]; return `<div class="plan-item"><h3>${k + 1}. ${esc(x.title)} <span class="pill ${x.level}">${esc(x.levelLabel)} ${x.before}%</span>${v ? ` ← <span class="pill ${v.status}">${esc(v.statusLabel)} ${v.after}%</span>` : ''}</h3>
+          ${x.misconceptions.length ? `<p class="small" style="margin:0"><b>ما لاحظته لمى:</b> ${esc(x.misconceptions.join('، '))}.</p>` : ''}
+          <ol><li><b>اقرئي:</b> <button class="page-ref" data-book="${firstPage(x.read)}">📖 ${esc(x.read)}</button></li><li><b>الفكرة:</b> ${esc(x.idea)}</li><li><b>طبّقي:</b> ${esc(x.task)}</li><li><b>تحققي:</b> ${x.verify.length} أسئلة جديدة.</li></ol></div>`; }).join('')}</div>
+        <div class="row" style="margin-top:14px">${vdone ? `<span class="pill treated">أكملتِ أسئلة التحقق</span>` : `<button class="btn btn-gold" id="verify">ابدئي أسئلة التحقق</button>`}</div>`}
+    </section>
+
+    <section class="card solid" style="margin-top:16px" aria-labelledby="bh"><h2 id="bh">أوسمتكِ الرقمية</h2>
+      <div class="badges">${Object.entries(BADGES).map(([k, b]) => `<div class="badge ${won.includes(k) ? 'won' : 'no'}"><span class="em" aria-hidden="true">${b.em}</span><b>${esc(b.name)}</b><small>${esc(b.rule)}</small>${won.includes(k) ? '<span class="pill treated">حصلتِ عليه</span>' : ''}</div>`).join('')}</div>
+      ${won.length ? `<div class="row" style="margin-top:12px"><button class="btn btn-ghost" id="certs">عرض شهاداتي وطباعتها</button></div>` : ''}
+    </section>
+
+    <div class="row no-print" style="margin-top:16px">
+      ${S.mode !== 'solo' && !S.peerDone ? '<button class="btn btn-primary" id="peer">قيّمي زميلتكِ</button>' : ''}
+      ${S.mode === 'remote' ? '<button class="btn btn-ghost" id="roomCmp">مقارنة نتائج الغرفة</button>' : ''}
+      ${remote.leaderboard ? '<button class="btn btn-ghost" id="lb">لوحة الصدارة</button>' : ''}
+      ${!S.feedbackDone ? '<button class="btn btn-ghost" id="fb">قيّمي اللعبة</button>' : ''}
+      <button class="btn btn-ghost" id="print">طباعة التقرير</button>
+      <button class="btn btn-ghost" id="bye">إنهاء</button>
+    </div>`;
+    app.querySelectorAll('[data-p]').forEach(b => b.onclick = () => go('report', +b.dataset.p));
+    const on = (id, f) => { const e = $('#' + id); if (e) e.onclick = f; };
+    on('verify', () => go('verify', pi));
+    on('certs', () => certificates(pi));
+    on('peer', peerReview);
+    on('roomCmp', roomCompare);
+    on('lb', leaderboard);
+    on('fb', gameFeedback);
+    on('print', () => window.print());
+    on('bye', () => go('goodbye'));
+  };
+
+  /* ----- أسئلة التحقق ----- */
+  VIEWS.verify = function (pi) {
+    setScene('img/stage-08.webp', true);
+    const plan = S.plans[pi]; const ids = plan.flatMap(x => x.verify);
+    S.vtmp = S.vtmp || {}; S.vtmp[pi] = S.vtmp[pi] || {};
+    const left = ids.filter(id => !S.vtmp[pi][id]);
+    if (!left.length) {
+      S.verify = S.verify || {}; S.verify[pi] = S.vtmp[pi];
+      const vr = A.verifyResult(plan, S.verify[pi]);
+      vr.forEach(x => C.sync.send('Remediation', { sid: S.sid, name: S.players[pi].name, cls: S.players[pi].cls, outcome: x.outcome, outcome_title: x.title, before_pct: x.before, after_pct: x.after, status: x.statusLabel, misconceptions: x.misconceptions.join('، '), verify_items: x.verify.join(',') }));
+      save(); C.sfx.badge(); confetti();
+      const t = vr.filter(x => x.status === 'treated').length;
+      app.innerHTML = `<div class="card solid" style="max-width:760px;margin:6vh auto 0"><div class="luma-say"><img src="${t === vr.length ? LUMA.achievement : LUMA.encourage}" alt="" aria-hidden="true"><div class="bubble"><b>${t === vr.length ? 'عالجتِ كل الصعوبات! أنا فخورة بكِ.' : 'تقدّم رائع! بعض النقاط ستراجعها معكِ معلمتكِ.'}</b></div></div>
+        <table style="margin-top:14px"><caption>نتيجة التحقق</caption><thead><tr><th>الناتج</th><th>قبل الخطة</th><th>بعد الخطة</th><th>الحالة</th></tr></thead><tbody>${vr.map(x => `<tr><td>${esc(x.title)}</td><td>${x.before}%</td><td>${x.after}%</td><td><span class="pill ${x.status}">${esc(x.statusLabel)}</span></td></tr>`).join('')}</tbody></table>
+        <p class="small muted">وصل تقرير العلاج إلى معلمتكِ.</p><div class="row"><button class="btn btn-primary" id="back">العودة إلى التقرير</button></div></div>`;
+      $('#back').onclick = () => go('report', pi); return;
+    }
+    const v = C.VERIFY.find(x => x.id === left[0]); const ord = order(S.seed + v.id, v.options.length);
+    const k = ids.length - left.length + 1;
+    app.innerHTML = `<div class="q-wrap"><div class="card solid">
+      <div class="q-head"><span class="chip">سؤال تحقق ${k} من ${ids.length}</span><span class="chip">${esc(C.OUTCOMES.find(o => o.id === v.outcome).short)}</span>${S.players.length > 1 ? `<span class="turn">${esc(S.players[pi].name)}</span>` : ''}</div>
+      <h2 class="stem" id="stem">${esc(v.stem)}</h2><div class="timer run" style="--d:${cfg.DELAY_MS}ms" aria-hidden="true"><i></i></div>
+      <div class="opts frozen" id="opts" role="group" aria-labelledby="stem">${ord.map((oi, j) => `<button class="opt" data-oi="${oi}" disabled><span class="k" aria-hidden="true">${j + 1}</span><span>${esc(v.options[oi].t)}</span></button>`).join('')}</div><div id="diag" aria-live="polite"></div></div>
+      <aside class="side-luma" aria-hidden="true"><img src="${LUMA.thinking}" alt=""><div class="bubble">سؤال جديد عن الفكرة نفسها. خذي وقتكِ.</div></aside></div>`;
+    const opts = $('#opts'); let t0 = 0; C.sfx.tick(cfg.DELAY_MS);
+    setTimeout(() => { opts.classList.add('show'); opts.classList.remove('frozen'); opts.querySelectorAll('.opt').forEach(b => b.disabled = false); t0 = performance.now(); opts.querySelector('.opt').focus(); }, cfg.DELAY_MS);
+    const pick = btn => {
+      if (!btn || btn.disabled) return; const oi = +btn.dataset.oi;
+      S.vtmp[pi][v.id] = { chosen: oi, rt: Math.round(performance.now() - t0) }; save();
+      opts.querySelectorAll('.opt').forEach(b => b.disabled = true); opts.classList.add('frozen');
+      opts.querySelector('[data-oi="0"]').classList.add('right'); if (oi !== 0) btn.classList.add('wrong');
+      oi === 0 ? C.sfx.success() : C.sfx.soft();
+      $('#diag').innerHTML = `<div class="diag ${oi === 0 ? 'ok' : 'warn'}"><p style="margin:0 0 6px"><b>${oi === 0 ? 'صحيحة! تجاوزتِ هذه النقطة.' : 'ليست صحيحة هذه المرة.'}</b></p><div class="ans"><b>الإجابة الصحيحة:</b> ${esc(v.options[0].t)}</div><p class="small">${esc(v.explain)}</p><div class="row"><button class="btn btn-primary" id="nx">التالي ←</button><button class="page-ref" data-book="${firstPage(v.page)}">📖 ص${esc(v.page)}</button></div></div>`;
+      $('#nx').focus(); $('#nx').onclick = () => go('verify', pi);
+    };
+    opts.addEventListener('click', e => pick(e.target.closest('.opt')));
+  };
+
+  /* ----- تقييم الزميلة ----- */
+  function stars(id) { return `<div class="rating" id="${id}" role="radiogroup">${[1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" aria-pressed="false" aria-checked="false" aria-label="${n} من 5" data-v="${n}">★</button>`).join('')}</div>`; }
+  function bindStars(root) { root.querySelectorAll('.rating').forEach(r => r.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; r.dataset.v = b.dataset.v; r.querySelectorAll('button').forEach(x => { const on = +x.dataset.v <= +b.dataset.v; x.setAttribute('aria-pressed', on); x.setAttribute('aria-checked', x === b); }); })); }
+  function peerReview() {
+    const pairs = S.mode === 'local' ? [[0, 1], [1, 0]] : [[0, null]];
+    const m = modal(`<h2 id="mTitle">قيّمي زميلتكِ</h2>${pairs.map(([a, b], k) => `<fieldset style="border:1px solid var(--violet-100);border-radius:12px;margin-bottom:12px"><legend><b>${esc(S.players[a].name)}</b> تقيّم ${b != null ? '<b>' + esc(S.players[b].name) + '</b>' : 'صديقتها في الغرفة'}</legend>${b == null ? `<div class="field"><label for="pn">اسم صديقتكِ</label><input id="pn" maxlength="40"></div>` : ''}<p class="small">مستوى التفاعل والتشارك:</p>${stars('r' + k)}<div class="field"><label for="w${k}">كلمة شكر</label><input id="w${k}" maxlength="80"></div></fieldset>`).join('')}<p class="err" id="perr" role="alert"></p><button class="btn btn-primary btn-got" id="send">إرسال التقييم</button>`);
+    bindStars(m);
+    $('#send', m).onclick = () => {
+      const vals = pairs.map((_, k) => +($('#r' + k, m).dataset.v || 0));
+      if (vals.some(v => !v)) return $('#perr', m).textContent = 'اختاري عدد النجوم.';
+      pairs.forEach(([a, b], k) => {
+        const to = b != null ? S.players[b].name : ($('#pn', m).value.trim() || 'صديقة الغرفة');
+        C.sync.send('Peer_Evaluations', { sid: S.sid, room: S.room, from: S.players[a].name, cls: S.players[a].cls, to, stars: vals[k], thanks: $('#w' + k, m).value.trim() });
+        if (b != null && vals[k] === 5) { S.badges[b] = S.badges[b] || []; if (!S.badges[b].includes('coop')) { S.badges[b].push('coop'); C.sync.send('Digital_Badges_Log', { sid: S.sid, name: S.players[b].name, cls: S.players[b].cls, badge: BADGES.coop.name }); } }
+      });
+      S.peerDone = true; save(); closeModal(); toast('شكرًا! وصل التقييم.'); go('report');
+    };
+  }
+  async function roomCompare() {
+    modal(`<h2 id="mTitle">نتائج الغرفة ${esc(S.room)}</h2><p id="rc">جارٍ جلب النتائج…</p><button class="btn btn-ghost btn-got" id="cl">إغلاق</button>`); $('#cl').onclick = closeModal;
+    const r = await C.sync.get({ action: 'room', code: S.room });
+    const el = $('#rc'); if (!el) return;
+    if (!r || !r.players) { el.textContent = C.sync.hasBackend() ? 'لم تصل نتيجة صديقتكِ بعد. حاولي بعد قليل.' : 'المقارنة تحتاج ربط اللعبة بجدول المعلمة.'; return; }
+    el.outerHTML = `<table><thead><tr><th>الاسم</th><th>النقاط</th><th>الدقة</th><th>متوسط الزمن</th></tr></thead><tbody>${r.players.map(p => `<tr><td>${esc(p.name)}</td><td>${esc(p.points)}</td><td>${esc(p.first_pct)}%</td><td>${esc(p.avg_rt_s)} ث</td></tr>`).join('')}</tbody></table>${r.fastest ? `<p>⚡ نقطة السرعة والدقة: <b>${esc(r.fastest)}</b></p>` : ''}`;
+  }
+  async function leaderboard() {
+    const cls = S.players[0].cls;
+    modal(`<h2 id="mTitle">لوحة الصدارة · ${esc(cls)}</h2><p id="lbx">جارٍ التحميل…</p><p class="small muted">تُعرض الأسماء الأولى فقط، والترتيب حسب النقاط ثم الزمن.</p><button class="btn btn-ghost btn-got" id="cl">إغلاق</button>`); $('#cl').onclick = closeModal;
+    const r = await C.sync.get({ action: 'leaderboard', cls });
+    const el = $('#lbx'); if (!el) return;
+    if (!r || !r.rows) { el.textContent = 'لوحة الصدارة تعمل بعد ربط اللعبة بجدول المعلمة.'; return; }
+    el.outerHTML = `<table><thead><tr><th>#</th><th>الاسم</th><th>النقاط</th><th>الزمن</th></tr></thead><tbody>${r.rows.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${esc(x.points)}</td><td>${esc(x.avg_rt_s)} ث</td></tr>`).join('')}</tbody></table>`;
+  }
+  function gameFeedback() {
+    const m = modal(`<h2 id="mTitle">ما رأيكِ في اللعبة؟</h2><p>مدى المتعة:</p>${stars('fun')}<p>سهولة الاستخدام:</p>${stars('ease')}<div class="field"><label for="fbw">اقتراح (اختياري)</label><textarea id="fbw" rows="2" maxlength="200"></textarea></div><p class="err" id="ferr" role="alert"></p><button class="btn btn-primary btn-got" id="send">إرسال</button>`);
+    bindStars(m);
+    $('#send', m).onclick = () => {
+      const f = +($('#fun', m).dataset.v || 0), e = +($('#ease', m).dataset.v || 0);
+      if (!f || !e) return $('#ferr', m).textContent = 'اختاري النجوم في السؤالين.';
+      S.players.forEach(p => C.sync.send('Game_Feedback', { sid: S.sid, name: p.name, cls: p.cls, fun: f, ease: e, comment: $('#fbw', m).value.trim() }));
+      S.feedbackDone = true; save(); closeModal(); toast('شكرًا لرأيكِ!'); go('report');
+    };
+  }
+
+  /* ----- الشهادات ----- */
+  function certificates(pi) {
+    const p = S.players[pi], won = (S.badges && S.badges[pi]) || [];
+    const d = new Date(); const hijri = (() => { try { return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'numeric', year: 'numeric' }).format(d); } catch (e) { return ''; } })();
+    app.innerHTML = `<div class="row no-print" style="margin-bottom:10px"><button class="btn btn-primary" id="pr">طباعة الشهادات</button><button class="btn btn-ghost" id="bk">العودة للتقرير</button></div>
+    ${won.map(k => `<article class="cert"><p class="h">المملكة العربية السعودية — وزارة التعليم<br>${esc(cfg.SCHOOL)}<br>مادة المهارات الرقمية | الصف الثالث المتوسط</p>
+      <h2>🎓 شهادة فخر وتكريم رقمية 🎓</h2><p>تشهد ${esc(cfg.SCHOOL)} متمثلة في معلمة مادة المهارات الرقمية بأن الطالبة المتميزة:</p>
+      <div class="nm">${esc(p.name)}</div><p>بالصف الثالث المتوسط (الفصل: ${esc(p.cls)})</p>
+      <p>قد حققت بجدارة واستحقاق إنجازًا متميزًا في لعبة «${esc(cfg.TITLE)}» ونالت:</p>
+      <div class="bd">✦ ${BADGES[k].em} ${esc(BADGES[k].name)} ✦</div><p>يُمنح هذا الوسام للطالبة ${esc(BADGES[k].cert)}</p>
+      <div class="sig"><div>تاريخ الإنجاز:<br>${esc(hijri)}</div><div>معلمة المادة:<br>المعلمة: ${esc(cfg.TEACHER)}<br>التوقيع: ............</div><div>اعتماد مديرة المدرسة:<br>${esc(cfg.PRINCIPAL)}<br>............</div></div></article>`).join('')}`;
+    $('#pr').onclick = () => window.print(); $('#bk').onclick = () => go('report', pi); focusMain();
+  }
+
+  VIEWS.goodbye = function () {
+    setScene('img/hero.webp', true); S.finished = true; save();
+    app.innerHTML = `<div class="card" style="max-width:640px;margin:8vh auto 0;text-align:center"><img src="${LUMA.goodbye}" alt="" aria-hidden="true" style="height:280px;margin:auto"><h1 style="font-size:1.7rem">إلى اللقاء يا محققة!</h1><p>تذكّري دائمًا: https والقفل، وإشارات الثقة، ولا تشاركي كلمة مرورك مع أحد.</p><button class="btn btn-primary" id="home">الصفحة الرئيسية</button></div>`;
+    $('#home').onclick = () => go('welcome');
+  };
+
+  /* ---------- بدء التشغيل ---------- */
+  $('#soundBtn').onclick = e => { const m = C.sfx.toggle(); e.currentTarget.textContent = m ? '🔇' : '🔊'; e.currentTarget.setAttribute('aria-label', m ? 'تشغيل الأصوات' : 'كتم الأصوات'); };
+  if (C.sfx.muted) $('#soundBtn').textContent = '🔇';
+  $('#brand').onclick = e => { e.preventDefault(); go(S && S.players ? 'map' : 'welcome'); };
+  if (!C.sync.hasBackend()) remote.agentOn = !localStorage.getItem('csf2.agent.stopped.local');
+  C.sync.get({ action: 'config' }).then(r => { if (r && typeof r.agentOn === 'boolean') { remote.agentOn = r.agentOn; remote.leaderboard = r.leaderboard !== false && cfg.LEADERBOARD; } });
+  C.ui = { go };
+  go(S && S.players && !S.finished ? 'map' : 'welcome');
+})();

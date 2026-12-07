@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة المعلمة | مغامرات التعاملات الرقمية</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="img/luma-detective.webp" type="image/webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/app.css?v=1.0.0">
+<style>
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tabs button { min-height: 44px; padding: 8px 16px; border-radius: 12px; border: 1.5px solid var(--violet-200); background: #fff; color: var(--violet-800); font-weight: 700; }
+  .tabs button[aria-selected="true"] { background: var(--violet-700); color: #fff; border-color: var(--violet-700); }
+  .heat td.c { text-align: center; font-weight: 700; }
+  .h-m { background: var(--green-100) !important; color: var(--green-700); } .h-d { background: var(--amber-100) !important; color: var(--amber-800); } .h-n { background: var(--red-100) !important; color: var(--red-700); }
+  .tbl-wrap { overflow-x: auto; }
+  .switch { display: inline-flex; gap: 10px; align-items: center; }
+  .note { background: var(--violet-50); border-inline-start: 4px solid var(--violet-500); padding: 10px 14px; border-radius: 10px; }
+</style>
+</head>
+<body>
+<a class="skip" href="#t">تخطّي إلى المحتوى</a>
+<div class="scene dim" id="scene" aria-hidden="true" style="background-image:url('img/stage-08.webp')"></div>
+<header class="top"><div class="top-in">
+  <a class="brand" href="index.html"><img src="img/luma-detective.webp" alt=""><span>لوحة المعلمة<small>مغامرات التعاملات الرقمية</small></span></a>
+  <div class="top-stats" id="who"></div>
+</div></header>
+<main><div id="t"></div></main>
+<footer class="foot">إعداد المعلمة: <b>عالية اليامي</b> · <a href="index.html" style="color:var(--violet-700)">واجهة الطالبات</a></footer>
+<script src="js/config.js?v=1.0.0"></script>
+<script src="js/bank.js?v=1.0.0"></script>
+<script src="js/agent.js?v=1.0.0"></script>
+<script src="js/sync.js?v=1.0.0"></script>
+<script src="js/teacher.js?v=1.0.0"></script>
+</body>
+</html>
