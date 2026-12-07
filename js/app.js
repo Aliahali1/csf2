@@ -76,7 +76,7 @@
 
   /* ----- الترحيب ----- */
   VIEWS.welcome = function () {
-    setScene('img/bg/world.webp');
+    setScene('img/bg/gate-start.webp');
     const resume = S && S.players && !S.finished;
     app.innerHTML = `
     <section class="hero">
@@ -87,9 +87,9 @@
         ${resume ? `<div class="bubble" style="margin-bottom:14px">لديكِ رحلة محفوظة باسم <b>${esc(S.players.map(p => p.name).join(' و'))}</b>. <div class="row" style="margin-top:8px"><button class="btn btn-primary" id="resume">أكملي الرحلة</button><button class="btn btn-ghost" id="restart">رحلة جديدة</button></div></div>` : ''}
         <h2 style="font-size:1.1rem;margin-top:6px">اختاري نمط اللعب</h2>
         <div class="modes" role="group" aria-label="أنماط اللعب">
-          <button class="mode" data-mode="solo" aria-pressed="false"><span class="ico" aria-hidden="true">👤</span><b>فردي</b><span>تخوضين المحطات الـ ${C.QUESTIONS.length} وحدكِ.</span></button>
-          <button class="mode" data-mode="local" aria-pressed="false"><span class="ico" aria-hidden="true">👥</span><b>مع صديقتي هنا</b><span>على نفس الجهاز، تجيب كل واحدة عن السؤال نفسه بدورها.</span></button>
-          <button class="mode" data-mode="remote" aria-pressed="false"><img class="ico-img" src="img/icons/room.webp" alt="" aria-hidden="true"><b>مع صديقتي عن بعد</b><span>غرفة بكود من 6 أرقام وأسئلة متطابقة.</span></button>
+          <button class="mode" data-mode="solo" aria-pressed="false"><img class="ico-img" src="img/icons/mode-solo.webp" alt="" aria-hidden="true"><b>فردي</b><span>تخوضين المحطات الـ ${C.QUESTIONS.length} وحدكِ.</span></button>
+          <button class="mode" data-mode="local" aria-pressed="false"><img class="ico-img" src="img/icons/mode-local.webp" alt="" aria-hidden="true"><b>مع صديقتي هنا</b><span>على نفس الجهاز، تجيب كل واحدة عن السؤال نفسه بدورها.</span></button>
+          <button class="mode" data-mode="remote" aria-pressed="false"><img class="ico-img" src="img/icons/mode-remote.webp" alt="" aria-hidden="true"><b>مع صديقتي عن بعد</b><span>غرفة بكود من 6 أرقام وأسئلة متطابقة.</span></button>
         </div>
         <p class="small muted" style="margin-top:12px">لمى في هذه اللعبة <b>وكيلة تشخيص آلية</b> تعمل بقواعد ثابتة، وليست إنسانًا. <button class="linkish" id="disc" style="background:none;border:0;color:var(--violet-700);text-decoration:underline;min-height:44px">ماذا تجمع لمى ولماذا؟</button></p>
       </div>
@@ -119,7 +119,7 @@
 
   /* ----- التسجيل ----- */
   VIEWS.register = function (mode) {
-    setScene('img/bg/path.webp');
+    setScene('img/bg/boulevard.webp');
     const two = mode === 'local';
     const clsOpts = '<option value="">اختاري الفصل</option>' + cfg.CLASSES.map(c => `<option>${esc(c)}</option>`).join('');
     app.innerHTML = `<div class="card" style="max-width:720px;margin:auto">
@@ -182,7 +182,7 @@
 
   /* ----- الخريطة ----- */
   VIEWS.map = function () {
-    setScene('img/bg/map.webp');
+    setScene('img/bg/boulevard.webp', true);
     const doneCount = Object.keys(S.stageDone).length;
     const nextSt = C.STAGES.find(s => !S.stageDone[s.n]) || C.STAGES[7];
     const seen = S.unlockSeen || 0, fresh = doneCount > seen && doneCount < 8 ? C.STAGES[Math.min(doneCount, 7)] : null;
@@ -211,8 +211,8 @@
   VIEWS.stage = function (n) {
     const s = C.STAGES[n - 1]; setScene(s.img);
     app.innerHTML = `<div class="card" style="max-width:820px;margin:6vh auto 0">
-      <span class="eyebrow">🗺️ المنطقة ${n} من 8 · 🎤 الجولة ${n}</span><h1 class="show-title">${esc(s.title)}</h1>
-      ${FINDS[n] ? `<p class="small muted" style="margin-top:-4px">جائزة هذه الجولة: <b>${FINDS[n][0]} ${esc(FINDS[n][1])}</b> تُضاف إلى حقيبة اكتشافاتكِ.</p>` : ''}
+      <span class="eyebrow">🗺️ المنطقة ${n} من 8</span><h1 class="show-title">${esc(s.title)}</h1>
+      ${FINDS[n] ? `<p class="small muted" style="margin-top:-4px">ما ستكتشفينه هنا: <b>${FINDS[n][0]} ${esc(FINDS[n][1])}</b> تُضاف إلى حقيبة اكتشافاتكِ.</p>` : ''}
       <div class="luma-say"><img src="${LUMA[s.luma] || LUMA.clue}" alt="" aria-hidden="true"><div class="bubble">${esc(s.story)}<br><b>💡 تلميح لمى:</b> ${esc(TIPS[n] || '')}</div></div>
       <ul class="rules small"><li>⏳ اقرئي السيناريو أولًا، فالخيارات تظهر بعد 3 ثوانٍ.</li><li>🔁 لديكِ 3 محاولات لكل سؤال، وأنتِ من تصل إلى الإجابة.</li><li>📖 زر الكتاب يفتح الصفحة المرتبطة بالسؤال.</li>${S.mode === 'local' ? '<li>👥 تجيب كل طالبة عن السؤال نفسه بدورها.</li>' : ''}</ul>
       <div class="row"><button class="btn btn-primary" id="start">ابدئي المرحلة</button><button class="btn btn-ghost" id="map">الخريطة</button></div></div>`;
@@ -226,10 +226,11 @@
     return null;
   }
   VIEWS.question = function (n, fromTurn) {
-    const s = C.STAGES[n - 1]; setScene(['img/bg/show-1.webp', 'img/bg/show-2.webp', 'img/bg/show-3.webp'][(n - 1) % 3]);
+    const s = C.STAGES[n - 1];
     const nx = nextPending(n);
     if (!nx) return stageComplete(n);
     const { q, player } = nx;
+    setScene(n === 6 && q.id !== 'Q20' ? 'img/bg/trust.webp' : s.img);
     const two = S.players.length > 1;
     if (two && S.mode === 'local' && !fromTurn) return turnScreen(n, q, player);
     const idx = C.QUESTIONS.indexOf(q), MAX = cfg.MAX_ATTEMPTS;
@@ -237,7 +238,7 @@
     const rec = { qid: q.id, outcome: q.outcome, stage: n, security: !!q.security, player, attempts: [], points: 0 };
     let shownAt = 0; const timers = [];
     const pname = S.players[player].name.split(' ')[0];
-    app.innerHTML = `<div class="q-wrap"><div class="card solid show-card"><span class="beam b1" aria-hidden="true"></span><span class="beam b2" aria-hidden="true"></span>
+    app.innerHTML = `<div class="q-wrap"><div class="card solid show-card">
       <div class="luma-strip" aria-hidden="true"><img id="stripLuma" src="${LUMA.thinking}" alt=""><span id="stripSay">${esc(pick(CHEER))}</span></div>
       <div class="progress" aria-hidden="true"><i style="width:${idx / C.QUESTIONS.length * 100}%"></i></div>
       <div class="q-head"><span class="chip">المحطة ${idx + 1} من ${C.QUESTIONS.length}</span><span class="chip">${esc(s.title)}</span>${two && S.mode === 'local' ? `<span class="turn">دور: ${esc(S.players[player].name)}</span>` : ''}<span class="chip" id="tries">المحاولات: ${MAX}</span></div>
@@ -249,14 +250,14 @@
       <div class="opts frozen" id="opts" role="group" aria-labelledby="stem">${ord.map((oi, k) => `<button class="opt" data-oi="${oi}" disabled><span class="k" aria-hidden="true">${k + 1}</span><span>${esc(q.options[oi].t)}</span></button>`).join('')}</div>
       <div id="diag" aria-live="polite"></div>
     </div>
-    <aside class="side-luma" aria-hidden="true"><span class="host-tag">🎤 مقدّمة البرنامج: لمى</span><img id="sideLuma" src="${LUMA.thinking}" alt=""><div class="bubble" id="sideSay">${esc(TIPS[n] || pick(CHEER))}</div></aside></div>`;
+    <aside class="side-luma" aria-hidden="true"><span class="host-tag">🧭 مرشدة الرحلة: لمى</span><img id="sideLuma" src="${LUMA.thinking}" alt=""><div class="bubble" id="sideSay">${esc(TIPS[n] || pick(CHEER))}</div></aside></div>`;
     const opts = $('#opts');
     const say = (img, txt) => { $('#sideLuma').src = img; $('#sideSay').textContent = txt; $('#stripLuma').src = img; $('#stripSay').textContent = txt; };
     $('#hintBtn').onclick = () => { rec.hint = true; say(LUMA.clue, '💡 ' + q.hint); toast('💡 ' + q.hint); };
     $('#readBtn').onclick = () => C.a11y && C.a11y.speak(q.stem + '. ' + [...opts.querySelectorAll('.opt:not(.struck)')].map((b, i) => (i + 1) + ': ' + b.innerText.replace(/^\d+\s*/, '')).join('. '));
     function unlock() { opts.classList.add('show'); opts.classList.remove('frozen'); opts.querySelectorAll('.opt').forEach(b => { if (!b.classList.contains('struck')) b.disabled = false; }); shownAt = performance.now(); const f = opts.querySelector('.opt:not([disabled])'); f && f.focus(); }
     function reveal() {
-      $('#timer').classList.add('run'); C.sfx.tick(cfg.DELAY_MS); C.sfx.drum && C.sfx.drum(cfg.DELAY_MS);
+      $('#timer').classList.add('run'); C.sfx.tick(cfg.DELAY_MS);
       const cd = $('#cdown'), secs = Math.round(cfg.DELAY_MS / 1000);
       for (let i = 0; i < secs; i++) timers.push(setTimeout(() => { if (!cd) return; cd.textContent = secs - i; cd.classList.remove('pop'); void cd.offsetWidth; cd.classList.add('pop'); }, i * 1000));
       timers.push(setTimeout(() => { if (cd) { cd.textContent = ''; cd.classList.remove('pop'); } }, cfg.DELAY_MS));
@@ -278,7 +279,7 @@
         S.answers.push(rec); save(); topStats();
         const card = app.querySelector('.show-card'); card && card.classList.add('win');
         const k = streakOf(player);
-        if (attempt === 1) { const ap = document.createElement('div'); ap.className = 'applause'; ap.setAttribute('aria-hidden', 'true'); ap.textContent = k >= 3 ? `👏 🔥 سلسلة ${k}!` : '👏 تصفيق!'; card && card.appendChild(ap); setTimeout(() => ap.remove(), 1600); if (k === 3 || k === 5 || k === 10) confetti(); }
+        if (attempt === 1) { const ap = document.createElement('div'); ap.className = 'applause'; ap.setAttribute('aria-hidden', 'true'); ap.textContent = k >= 3 ? `✨ 🔥 ${k} اكتشافات متتالية!` : '✨ دليل جديد!'; card && card.appendChild(ap); setTimeout(() => ap.remove(), 1600); if (k === 3 || k === 5 || k === 10) confetti(); }
         doneBox(dg, true);
       } else {
         btn.classList.add('wrong'); C.sfx.soft();
@@ -297,11 +298,17 @@
         ${attempt >= 2 ? `<figure class="page-fig"><img src="book/p${pg}.webp" alt="صفحة ${pg} من الكتاب" loading="lazy"><figcaption>صفحة ${pg} من كتابكِ. اضغطي «فتح الصفحة» لتكبيرها.</figcaption></figure>` : ''}
         <button class="page-ref" data-book="${pg}">📖 فتح الصفحة ${esc(q.page)} من كتاب الطالبة</button>
         <button class="btn btn-gold btn-got" id="got">فهمت، سأحاول مرة أخرى ✓</button>`, { locked: true });
-      $('#got', m).onclick = () => {
-        rec.usedFeedback = true; C.sfx.unlock(); closeModal();
+      let gotDone = false;
+      const got = () => {
+        if (gotDone) return; gotDone = true;
+        rec.usedFeedback = true;
+        try { C.sfx.unlock(); } catch (e) { }
+        closeModal();
         btn.classList.remove('wrong'); btn.classList.add('struck');
-        unlock(); $('#wait').textContent = 'اختاري من جديد بناءً على ما فهمتِه.';
+        unlock(); const w = $('#wait'); if (w) w.textContent = 'اختاري من جديد بناءً على ما فهمتِه.';
+        opts.scrollIntoView({ block: 'center', behavior: 'smooth' });
       };
+      $('#got', m).addEventListener('click', got);
     }
     function doneBox(dg, solved) {
       const box = $('#diag'), v = C.VISUALS[q.outcome];
@@ -344,8 +351,8 @@
     const first = ans.filter(a => a.attempts[0].chosen === 0).length;
     const stars = first === ans.length ? 3 : first >= ans.length / 2 ? 2 : 1;
     S.stageDone[n] = { stars, at: new Date().toISOString() }; save();
-    setScene('img/bg/podium.webp');
-    C.sfx.badge(); C.sfx.applause && C.sfx.applause(); confetti();
+    setScene('img/bg/celebrate.webp');
+    C.sfx.badge(); confetti();
     const s = C.STAGES[n - 1];
     const per = S.players.map((p, i) => { const a = ans.filter(x => x.player === i); return `${esc(p.name.split(' ')[0])}: ${a.filter(x => x.attempts[0].chosen === 0).length} من ${a.length}`; }).join(' · ');
     app.innerHTML = `<div class="card" style="max-width:640px;margin:6vh auto 0;text-align:center">
@@ -379,7 +386,7 @@
 
   VIEWS.report = function (pi) {
     if (S.answers.length < C.QUESTIONS.length * S.players.length) return go('map');
-    pi = pi || 0; setScene('img/bg/podium.webp', true); ensurePlans();
+    pi = pi || 0; setScene('img/bg/celebrate.webp', true); ensurePlans();
     const ans = playerAnswers(pi), m = A.mastery(ans), o = A.overall(ans), plan = S.plans[pi];
     const vdone = S.verify && S.verify[pi];
     const vr = vdone ? A.verifyResult(plan, S.verify[pi]) : null;
@@ -540,7 +547,7 @@
   }
 
   VIEWS.goodbye = function () {
-    setScene('img/bg/park.webp'); S.finished = true; save();
+    setScene('img/bg/celebrate.webp'); S.finished = true; save();
     app.innerHTML = `<div class="card" style="max-width:640px;margin:8vh auto 0;text-align:center"><img class="mabrouk" src="img/bg/mabrouk.webp" alt="مبروك!"><img src="${LUMA.goodbye}" alt="" aria-hidden="true" style="height:280px;margin:auto"><h1 style="font-size:1.7rem">إلى اللقاء يا محققة!</h1><p>تذكّري دائمًا: https والقفل، وإشارات الثقة، ولا تشاركي كلمة مرورك مع أحد.</p><button class="btn btn-primary" id="home">الصفحة الرئيسية</button></div>`;
     $('#home').onclick = () => go('welcome');
   };
