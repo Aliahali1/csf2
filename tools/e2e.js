@@ -52,7 +52,7 @@ const { chromium } = require('playwright');
   console.log('events', JSON.stringify(ev));
   // لوحة المعلمة في وضع الجهاز
   await page.goto(base + '/teacher.html'); await page.waitForTimeout(400);
-  if (await page.$('#pin')) { await page.fill('#pin', '1448'); await page.click('#login'); await page.waitForTimeout(600); }
+  if (await page.$('#pin')) { await page.fill('#pin', '2323'); await page.click('#login'); await page.waitForTimeout(600); }
   await page.screenshot({ path: out + '/12-teacher.png', fullPage: true });
   for (const t of ['students', 'remed', 'questions', 'agent']) { const b = await page.$(`[data-tab="${t}"]`); if (b) { await b.click(); await page.waitForTimeout(300); await page.screenshot({ path: `${out}/13-teacher-${t}.png`, fullPage: true }); } }
   // الجوال

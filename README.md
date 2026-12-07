@@ -102,11 +102,11 @@ tools/              الاختبارات
 
 ## 6. الربط بـ Google Sheets (مرة واحدة، نحو 10 دقائق)
 
-بدون ربط تعمل اللعبة كاملة وتحفظ على الجهاز، ولوحة المعلمة تعرض بيانات ذلك الجهاز فقط (الرقم الافتراضي 1448، غيّريه في `LOCAL_PIN_SHA256`).
+بدون ربط تعمل اللعبة كاملة وتحفظ على الجهاز، ولوحة المعلمة تعرض بيانات ذلك الجهاز فقط (الرقم 2323).
 
 1. أنشئي ملف Google Sheets جديدًا ← Extensions ← Apps Script.
 2. الصقي `backend/Code.gs` كاملًا، واستبدلي `appsscript.json` (من إعدادات المشروع فعّلي «Show appsscript.json»).
-3. Project Settings ← Script properties ← أضيفي `TEACHER_PIN` = رقمكِ السري.
+3. Project Settings ← Script properties ← أضيفي `TEACHER_PIN` = `2323`.
 4. اختاري الدالة `setup` ← Run ← وافقي على الصلاحيات. تُنشأ الأوراق: Solo_Attempts، Attempts_Log، Group_Sessions، Questions_Analytics، Peer_Evaluations، Digital_Badges_Log، Remediation، Game_Feedback، Sessions، Teacher_Decisions، Settings.
 5. Deploy ← New deployment ← Web app ← Execute as: **Me** ← Who has access: **Anyone** ← انسخي الرابط المنتهي بـ `/exec`.
 6. ضعيه في `js/config.js`: `BACKEND_URL: 'https://script.google.com/macros/s/…/exec'` ثم ارفعي التعديل.
