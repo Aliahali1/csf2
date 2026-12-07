@@ -31,7 +31,7 @@ const { chromium } = require('playwright');
         if (fails === 1) await page.click('.opt[data-oi="0"]');
       } else await page.click('.opt[data-oi="0"]');
       await page.waitForSelector('#next');
-      if (qid === 'Q04' || qid === 'Q20') await page.screenshot({ path: out + `/06-diagnosis-${qid}.png` });
+      if (qid === 'Q04' || qid === 'Q20') { await page.waitForTimeout(700); } if (qid === 'Q04' || qid === 'Q20') await page.screenshot({ path: out + `/06-diagnosis-${qid}.png` });
       if (qid === 'Q20') { const leaked = await page.evaluate(() => document.querySelector('#diag').innerText.includes(CSF.QUESTIONS.find(q => q.id === 'Q20').options[0].t)); console.log('Q20 leaked answer:', leaked); }
       await page.click('#next'); await page.waitForTimeout(100);
     }

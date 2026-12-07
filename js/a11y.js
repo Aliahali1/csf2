@@ -48,11 +48,11 @@
     document.body.appendChild(p); btn.setAttribute('aria-expanded', 'true'); p.querySelector('button').focus();
   }
   const btn = document.createElement('button');
-  btn.className = 'tool-btn a11y-btn'; btn.type = 'button'; btn.setAttribute('aria-expanded', 'false');
-  btn.innerHTML = '<span class="ti" aria-hidden="true">♿</span><span class="tl">الوصول الشامل</span>';
+  btn.className = 'icon-tile a11y-btn'; btn.type = 'button'; btn.setAttribute('aria-expanded', 'false');
+  btn.innerHTML = '<img src="img/icons/a11y.webp" alt="">';
   btn.onclick = panel;
-  const host = document.querySelector('.top-tools') || document.querySelector('.top-in');
-  host && host.appendChild(btn);
+  btn.classList.add('a11y-fab'); btn.setAttribute('aria-label', 'الوصول الشامل');
+  document.body.appendChild(btn);
   apply();
   window.CSF = window.CSF || {}; window.CSF.a11y = { speak, readPage };
 })();

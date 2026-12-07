@@ -89,7 +89,7 @@
         <div class="modes" role="group" aria-label="أنماط اللعب">
           <button class="mode" data-mode="solo" aria-pressed="false"><span class="ico" aria-hidden="true">👤</span><b>فردي</b><span>تخوضين المحطات الـ 25 وحدكِ.</span></button>
           <button class="mode" data-mode="local" aria-pressed="false"><span class="ico" aria-hidden="true">👥</span><b>مع صديقتي هنا</b><span>على نفس الجهاز، سؤال لكل واحدة بالتناوب.</span></button>
-          <button class="mode" data-mode="remote" aria-pressed="false"><span class="ico" aria-hidden="true">🌐</span><b>مع صديقتي عن بعد</b><span>غرفة بكود من 6 أرقام وأسئلة متطابقة.</span></button>
+          <button class="mode" data-mode="remote" aria-pressed="false"><img class="ico-img" src="img/icons/room.webp" alt="" aria-hidden="true"><b>مع صديقتي عن بعد</b><span>غرفة بكود من 6 أرقام وأسئلة متطابقة.</span></button>
         </div>
         <p class="small muted" style="margin-top:12px">لمى في هذه اللعبة <b>وكيلة تشخيص آلية</b> تعمل بقواعد ثابتة، وليست إنسانًا. <button class="linkish" id="disc" style="background:none;border:0;color:var(--violet-700);text-decoration:underline;min-height:44px">ماذا تجمع لمى ولماذا؟</button></p>
       </div>
@@ -263,7 +263,7 @@
       } else {
         btn.classList.add('wrong'); C.sfx.soft();
         say(LUMA.encourage, pick(AFTER_WRONG));
-        if (attempt >= MAX) { S.answers.push(rec); save(); topStats(); opts.querySelectorAll('.opt').forEach(b => b.classList.remove('struck', 'wrong')); doneBox(dg, false); }
+        if (attempt >= MAX) { S.answers.push(rec); save(); topStats(); opts.querySelectorAll('.opt').forEach(b => b.classList.remove('struck', 'wrong')); opts.classList.add('closed'); doneBox(dg, false); }
         else setTimeout(() => feedbackModal(opt, dg, btn, attempt), 450);
       }
     }
@@ -290,9 +290,15 @@
       box.innerHTML = `<div class="diag ${dg.tone}">
         ${remote.agentOn ? `<p style="margin:0 0 6px"><span class="tag">تشخيص لمى</span><b>${esc(dg.label)}</b> — ${esc(dg.text)}</p>` : ''}
         ${solved ? `<div class="ans"><b>✅ إجابتكِ الصحيحة:</b> ${esc(q.options[0].t)}</div><p class="small" style="margin:0 0 8px"><b>لماذا هي صحيحة؟</b> ${esc(q.explain)}</p><details class="viz"><summary>🧠 ${esc(v.title)} (بطاقة مصوّرة)</summary><div class="viz-g">${v.html}</div></details>`
-          : `<p class="small"><b>لا بأس.</b> ستجدين هذه الفكرة في خطتكِ العلاجية مع صفحة الكتاب، ثم تجيبين سؤالًا جديدًا عنها.</p>`}
-        <div class="row"><button class="btn btn-primary" id="next">${last ? 'إنهاء المرحلة' : 'المحطة التالية'} ←</button><button class="page-ref" data-book="${firstPage(q.page)}">📖 ص${esc(q.page)}</button></div></div>`;
-      $('#next').focus(); $('#next').onclick = () => go('question', n);
+          : `<div class="agent-decision" role="status"><img src="${LUMA.clue}" alt="" aria-hidden="true"><div><span class="tag">قرار الوكيلة لمى</span>
+              <p style="margin:4px 0"><b>لم يُحل هذا السؤال بعد 3 محاولات، وهذا جزء طبيعي من التعلّم.</b></p>
+              <ul class="small" style="margin:0;padding-inline-start:18px"><li>القرار: نقلكِ إلى المحطة التالية دون كشف الإجابة.</li><li>${remote.agentOn ? `أضفتُ ناتج «${esc((C.OUTCOMES.find(o => o.id === q.outcome) || {}).short || '')}» إلى خطتكِ العلاجية مع صفحة الكتاب ${esc(q.page)}.` : 'ستراجع معلمتكِ هذا السؤال معكِ.'}</li><li>بعد انتهاء اللعبة ستجيبين سؤال تحقق جديدًا عن الفكرة نفسها.</li></ul>
+              <p class="small muted" style="margin:6px 0 0" aria-live="off">الانتقال التلقائي بعد <b id="cd">6</b> ثوانٍ…</p></div></div>`}
+        <div class="row"><button class="btn btn-primary" id="next">${last ? 'إنهاء المرحلة' : solved ? 'المحطة التالية' : 'انتقلي الآن'} ←</button><button class="page-ref" data-book="${firstPage(q.page)}">📖 ص${esc(q.page)}</button></div></div>`;
+      if (!solved) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      let moved = false; const goNext = () => { if (moved) return; moved = true; go('question', n); };
+      $('#next').focus(); $('#next').onclick = goNext;
+      if (!solved) { let t = 6; const tick = () => { if (moved || !document.body.contains(box)) return; t--; const c = $('#cd'); if (c) c.textContent = t; if (t <= 0) goNext(); else timers.push(setTimeout(tick, 1000)); }; timers.push(setTimeout(tick, 1000)); }
     }
     opts.addEventListener('click', e => choose(e.target.closest('.opt')));
     const keyH = e => { if (!document.body.contains(opts) || $('#modalBg') || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return; const k = +e.key; if (k >= 1 && k <= 4) choose(opts.querySelectorAll('.opt')[k - 1]); };
@@ -357,6 +363,14 @@
     const won = (S.badges && S.badges[pi]) || A.badges({ answers: ans });
     if (!S.celebrated) { S.celebrated = true; save(); C.sfx.badge(); confetti(); }
     app.innerHTML = `
+    <nav class="report-bar no-print" aria-label="أدوات التقرير">
+      ${S.mode !== 'solo' && !S.peerDone ? '<button class="icon-tile" id="peer" aria-label="قيّمي زميلتكِ"><img src="img/icons/peer.webp" alt=""></button>' : ''}
+      ${S.mode === 'remote' ? '<button class="icon-tile" id="roomCmp" aria-label="مقارنة نتائج الغرفة"><img src="img/icons/compare.webp" alt=""></button>' : ''}
+      ${remote.leaderboard ? '<button class="icon-tile" id="lb" aria-label="لوحة الصدارة"><img src="img/icons/leaderboard.webp" alt=""></button>' : ''}
+      ${!S.feedbackDone ? '<button class="icon-tile" id="fb" aria-label="قيّمي اللعبة"><img src="img/icons/rate.webp" alt=""></button>' : ''}
+      <button class="icon-tile" id="print" aria-label="طباعة التقرير"><img src="img/icons/print.webp" alt=""></button>
+      <button class="icon-tile" id="bye" aria-label="إنهاء"><img src="img/icons/finish.webp" alt=""></button>
+    </nav>
     ${S.players.length > 1 ? `<div class="row no-print" role="tablist" style="margin-bottom:12px">${S.players.map((p, i) => `<button role="tab" aria-selected="${i === pi}" class="btn ${i === pi ? 'btn-primary' : 'btn-ghost'}" data-p="${i}">تقرير ${esc(p.name)}</button>`).join('')}</div>` : ''}
     <div class="card solid">
       <div class="luma-say"><img src="${LUMA.achievement}" alt="" aria-hidden="true"><div><span class="eyebrow">المرحلة 8 · نتائج التحقيق</span><h1 style="font-size:1.7rem;margin:0">تقرير المحققة ${esc(S.players[pi].name)}</h1><p class="muted" style="margin:0">${esc(S.players[pi].cls)} · ${S.mode === 'solo' ? 'لعب فردي' : S.mode === 'local' ? 'لعب جماعي محلي' : 'لعب عن بعد · غرفة ' + esc(S.room)}</p><div class="bubble" style="margin-top:8px">${o.score >= 0.9 ? 'إنجاز مذهل! أنتِ خبيرة تعاملات رقمية حقيقية. 🌟' : o.score >= 0.7 ? 'عمل رائع! بقيت خطوات قليلة نتجاوزها معًا في خطتكِ. 💪' : 'أنا فخورة بمثابرتكِ! خطتكِ القصيرة ستجعلكِ أقوى. 🤝'}</div></div></div>
@@ -385,14 +399,7 @@
       ${won.length ? `<div class="row" style="margin-top:12px"><button class="btn btn-ghost" id="certs">عرض شهاداتي وطباعتها</button></div>` : ''}
     </section>
 
-    <div class="row no-print" style="margin-top:16px">
-      ${S.mode !== 'solo' && !S.peerDone ? '<button class="btn btn-primary" id="peer">قيّمي زميلتكِ</button>' : ''}
-      ${S.mode === 'remote' ? '<button class="btn btn-ghost" id="roomCmp">مقارنة نتائج الغرفة</button>' : ''}
-      ${remote.leaderboard ? '<button class="btn btn-ghost" id="lb">لوحة الصدارة</button>' : ''}
-      ${!S.feedbackDone ? '<button class="btn btn-ghost" id="fb">قيّمي اللعبة</button>' : ''}
-      <button class="btn btn-ghost" id="print">طباعة التقرير</button>
-      <button class="btn btn-ghost" id="bye">إنهاء</button>
-    </div>`;
+`;
     app.querySelectorAll('[data-p]').forEach(b => b.onclick = () => go('report', +b.dataset.p));
     const on = (id, f) => { const e = $('#' + id); if (e) e.onclick = f; };
     on('verify', () => go('verify', pi));
