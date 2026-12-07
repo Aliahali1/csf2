@@ -9,11 +9,11 @@
   const KEY = 'csf2.session';
   const LUMA = { welcome: 'img/luma-welcome.webp', thinking: 'img/luma-thinking.webp', clue: 'img/luma-clue.webp', encourage: 'img/luma-encourage.webp', achievement: 'img/luma-achievement.webp', goodbye: 'img/luma-goodbye.webp', detective: 'img/luma-detective.webp' };
   const BADGES = {
-    expert: { em: '🏆', name: 'وسام خبير التعاملات الرقمية', rule: 'إكمال المحطات الـ 25 بنسبة تحصيل 90% فأكثر', cert: 'لإكمالها كافة محطات التجارة الإلكترونية بنجاح وإتقان مفاهيم السوق الرقمي والدفع الإلكتروني بنسبة تحصيل تفوق 90%.' },
-    explorer: { em: '💡', name: 'وسام المتمكنة الذكية', rule: 'الاستفادة من بطاقات التغذية الراجعة و«فهمت» لتعديل 3 أسئلة على الأقل', cert: 'لإتقانها مهارة التعلم الذاتي والتأمل، وعودتها الذكية لصفحات الكتاب المدرسي واستفادتها الفعالة من الشرح والتغذية الراجعة لتعديل الإجابة.' },
-    shield: { em: '🛡️', name: 'وسام حارس الأمان الرقمي', rule: 'الإجابة الصحيحة من المحاولة الأولى على كل أسئلة الاحتيال وإشارات الثقة وhttps', cert: 'لتمييزها الدقيق لإشارات الثقة، وتعرفها الفوري على بروتوكولات التشفير والاتصال الآمن SSL/HTTPS، وكشفها المحترف لروابط ورسائل الاحتيال.' },
-    coop: { em: '🤝', name: 'وسام الروح التعاونية', rule: 'تقييم 5/5 من الزميلة في اللعب الجماعي', cert: 'لتميزها في مهارات التواصل والعمل الجماعي، وتفاعلها المثالي والداعم مع زميلتها في النمط التنافسي والتشاركي داخل اللعبة.' },
-    speed: { em: '⚡', name: 'وسام السرعة والدقة', rule: 'متوسط زمن أقل من 5 ثوانٍ مع دقة أعلى من 85%', cert: 'لقدرتها العالية على التحليل واتخاذ القرار السريع، وتحقيقها أعلى معدلات الاستجابة والدقة في الإجابة على التحديات.' }
+    expert: { em: '🏆', name: 'وسام خبير التعاملات الرقمية', rule: 'إكمال المحطات الـ 20 بنسبة إتقان أعلى من 90%', cert: 'تجاوز كافة محطات التلعيب الـ 20 بنجاح ونسبة إتقان أعلى من 90%' },
+    explorer: { em: '💡', name: 'وسام المتمكنة الذكية', rule: 'الاستفادة من تغذية لمى الراجعة لتصحيح 3 أسئلة على الأقل في المحاولة الثانية أو الثالثة', cert: 'الاستفادة المثالية من التغذية الراجعة الفورية المقدمة من الوكيل الذكي: لمى' },
+    shield: { em: '🛡️', name: 'وسام حارس الأمان الرقمي', rule: 'الإجابة الصحيحة من المحاولة الأولى على أسئلة SSL/https وكشف الاحتيال وإشارات الثقة', cert: 'الإجابة الصحيحة الفورية على أسئلة بروتوكول SSL/https وكشف الاحتيال وإشارات الثقة' },
+    coop: { em: '🤝', name: 'وسام الروح التعاونية', rule: 'تقييم 5/5 من الزميلة في اللعب الجماعي', cert: 'التفاعل المتميز والمشاركة الفعالة مع الزميلة في نمط اللعب الجماعي' },
+    speed: { em: '⚡', name: 'وسام السرعة والدقة', rule: 'متوسط زمن أقل من 5 ثوانٍ مع دقة أعلى من 85%', cert: 'تحقيق السرعة التنافسية العالية مع المحافظة على دقة الإجابات' }
   };
   let S = C.store.rd(KEY, null);
   let remote = { agentOn: true, leaderboard: cfg.LEADERBOARD };
@@ -37,7 +37,7 @@
     const el = $('#topStats');
     if (!S || !S.players) { el.innerHTML = ''; return; }
     const pts = S.players.map((p, i) => S.answers.filter(a => a.player === i).reduce((s, a) => s + (a.points || 0), 0));
-    el.innerHTML = S.players.map((p, i) => `<span class="chip"><span aria-hidden="true">⭐</span> ${esc(p.name.split(' ')[0])}: ${pts[i]}</span>`).join('') + `<span class="chip gold"><span aria-hidden="true">🧭</span> ${Math.min(...S.players.map((_, i) => playerAnswers(i).length))}/25 محطة</span>`;
+    el.innerHTML = S.players.map((p, i) => `<span class="chip"><span aria-hidden="true">⭐</span> ${esc(p.name.split(' ')[0])}: ${pts[i]}</span>`).join('') + `<span class="chip gold"><span aria-hidden="true">🧭</span> ${Math.min(...S.players.map((_, i) => playerAnswers(i).length))}/${C.QUESTIONS.length} محطة</span>`;
   }
 
   /* ---------- النوافذ ---------- */
@@ -83,11 +83,11 @@
       <div class="card">
         <span class="eyebrow">التقييم القائم على التلعيب · الوحدة الثالثة</span>
         <h1>${esc(cfg.TITLE)}</h1>
-        <p class="lead">${esc(cfg.SUBTITLE)}. رافقي <b>لمى</b> في 8 مراحل و25 محطة، واكشفي أسرار التسوق الآمن عبر الإنترنت.</p>
+        <p class="lead">${esc(cfg.SUBTITLE)}. رافقي <b>لمى</b> في 8 مراحل و${C.QUESTIONS.length} محطة، واكشفي أسرار التسوق الآمن عبر الإنترنت.</p>
         ${resume ? `<div class="bubble" style="margin-bottom:14px">لديكِ رحلة محفوظة باسم <b>${esc(S.players.map(p => p.name).join(' و'))}</b>. <div class="row" style="margin-top:8px"><button class="btn btn-primary" id="resume">أكملي الرحلة</button><button class="btn btn-ghost" id="restart">رحلة جديدة</button></div></div>` : ''}
         <h2 style="font-size:1.1rem;margin-top:6px">اختاري نمط اللعب</h2>
         <div class="modes" role="group" aria-label="أنماط اللعب">
-          <button class="mode" data-mode="solo" aria-pressed="false"><span class="ico" aria-hidden="true">👤</span><b>فردي</b><span>تخوضين المحطات الـ 25 وحدكِ.</span></button>
+          <button class="mode" data-mode="solo" aria-pressed="false"><span class="ico" aria-hidden="true">👤</span><b>فردي</b><span>تخوضين المحطات الـ ${C.QUESTIONS.length} وحدكِ.</span></button>
           <button class="mode" data-mode="local" aria-pressed="false"><span class="ico" aria-hidden="true">👥</span><b>مع صديقتي هنا</b><span>على نفس الجهاز، سؤال لكل واحدة بالتناوب.</span></button>
           <button class="mode" data-mode="remote" aria-pressed="false"><img class="ico-img" src="img/icons/room.webp" alt="" aria-hidden="true"><b>مع صديقتي عن بعد</b><span>غرفة بكود من 6 أرقام وأسئلة متطابقة.</span></button>
         </div>
@@ -226,8 +226,8 @@
     const pname = S.players[player].name.split(' ')[0];
     app.innerHTML = `<div class="q-wrap"><div class="card solid">
       <div class="luma-strip" aria-hidden="true"><img id="stripLuma" src="${LUMA.thinking}" alt=""><span id="stripSay">${esc(pick(CHEER))}</span></div>
-      <div class="progress" aria-hidden="true"><i style="width:${idx / 25 * 100}%"></i></div>
-      <div class="q-head"><span class="chip">المحطة ${idx + 1} من 25</span><span class="chip">${esc(s.title)}</span>${two && S.mode === 'local' ? `<span class="turn">دور: ${esc(S.players[player].name)}</span>` : ''}<span class="chip" id="tries">المحاولات: ${MAX}</span></div>
+      <div class="progress" aria-hidden="true"><i style="width:${idx / C.QUESTIONS.length * 100}%"></i></div>
+      <div class="q-head"><span class="chip">المحطة ${idx + 1} من ${C.QUESTIONS.length}</span><span class="chip">${esc(s.title)}</span>${two && S.mode === 'local' ? `<span class="turn">دور: ${esc(S.players[player].name)}</span>` : ''}<span class="chip" id="tries">المحاولات: ${MAX}</span></div>
       <h2 class="stem" id="stem">${esc(q.stem)}</h2>
       <div class="q-tools"><button class="tool-btn" data-book="${firstPage(q.page)}"><span class="ti" aria-hidden="true">📖</span><span class="tl">الكتاب ص${esc(q.page)}</span></button><button class="tool-btn" id="hintBtn"><span class="ti" aria-hidden="true">💡</span><span class="tl">تلميح لمى</span></button><button class="tool-btn" id="readBtn"><span class="ti" aria-hidden="true">🔊</span><span class="tl">اقرئي لي</span></button></div>
       <div class="timer" id="timer" style="--d:${cfg.DELAY_MS}ms" aria-hidden="true"><i></i></div>
@@ -311,7 +311,7 @@
     const other = S.players[1 - player].name.split(' ')[0];
     app.innerHTML = `<div class="card solid turn-card" style="max-width:620px;margin:8vh auto 0;text-align:center">
       <img src="${player === 0 ? LUMA.welcome : LUMA.clue}" alt="" aria-hidden="true" style="height:200px;margin:auto">
-      <span class="eyebrow">المحطة ${idx + 1} من 25 · ${esc(s.title)}</span>
+      <span class="eyebrow">المحطة ${idx + 1} من ${C.QUESTIONS.length} · ${esc(s.title)}</span>
       <h1 style="font-size:1.8rem">دور ${esc(S.players[player].name)}</h1>
       <p>${player === 0 ? `تجيب ${esc(S.players[0].name.split(' ')[0])} أولًا، ثم تجيب ${esc(other)} عن السؤال نفسه.` : `الآن دور ${esc(S.players[1].name.split(' ')[0])} في السؤال نفسه. يا ${esc(other)}، أعطي الجهاز لصديقتكِ ولا تخبريها بالإجابة 🤫`}</p>
       <button class="btn btn-primary" id="go">أنا ${esc(S.players[player].name.split(' ')[0])}، جاهزة!</button></div>`;
@@ -355,7 +355,7 @@
   }
 
   VIEWS.report = function (pi) {
-    if (S.answers.length < 25 * S.players.length) return go('map');
+    if (S.answers.length < C.QUESTIONS.length * S.players.length) return go('map');
     pi = pi || 0; setScene('img/stage-08.webp', true); ensurePlans();
     const ans = playerAnswers(pi), m = A.mastery(ans), o = A.overall(ans), plan = S.plans[pi];
     const vdone = S.verify && S.verify[pi];
@@ -506,12 +506,12 @@
     const p = S.players[pi], won = (S.badges && S.badges[pi]) || [];
     const d = new Date(); const hijri = (() => { try { return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'numeric', year: 'numeric' }).format(d); } catch (e) { return ''; } })();
     app.innerHTML = `<div class="row no-print" style="margin-bottom:10px"><button class="btn btn-primary" id="pr">طباعة الشهادات</button><button class="btn btn-ghost" id="bk">العودة للتقرير</button></div>
-    ${won.map(k => `<article class="cert"><p class="h">المملكة العربية السعودية — وزارة التعليم<br>${esc(cfg.SCHOOL)}<br>مادة المهارات الرقمية | الصف الثالث المتوسط</p>
-      <h2>🎓 شهادة فخر وتكريم رقمية 🎓</h2><p>تشهد ${esc(cfg.SCHOOL)} متمثلة في معلمة مادة المهارات الرقمية بأن الطالبة المتميزة:</p>
-      <div class="nm">${esc(p.name)}</div><p>بالصف الثالث المتوسط (الفصل: ${esc(p.cls)})</p>
-      <p>قد حققت بجدارة واستحقاق إنجازًا متميزًا في لعبة «${esc(cfg.TITLE)}» ونالت:</p>
-      <div class="bd">✦ ${BADGES[k].em} ${esc(BADGES[k].name)} ✦</div><p>يُمنح هذا الوسام للطالبة ${esc(BADGES[k].cert)}</p>
-      <div class="sig"><div>تاريخ الإنجاز:<br>${esc(hijri)}</div><div>معلمة المادة:<br>المعلمة: ${esc(cfg.TEACHER)}<br>التوقيع: ............</div><div>اعتماد مديرة المدرسة:<br>${esc(cfg.PRINCIPAL)}<br>............</div></div></article>`).join('')}`;
+    ${won.map(k => `<article class="cert"><p class="h">المملكة العربية السعودية - وزارة التعليم<br>${esc(cfg.SCHOOL)}<br>مادة المهارات الرقمية (الصف الثالث المتوسط)</p>
+      <h2>🎓 شهادة تكريم وإنجاز رقمي 🎓</h2><p>تُمنح هذه الشهادة للطالبة المتميزة:</p>
+      <div class="nm">${esc(p.name)}</div><p>بالصف الثالث المتوسط / فصل: ${esc(p.cls)}</p>
+      <p>لقاء استحقاقها وترشحها لـ:</p>
+      <div class="bd">✨ ${BADGES[k].em} ${esc(BADGES[k].name)} ✨</div><p>(${esc(BADGES[k].cert)})</p>
+      <div class="sig"><div>معلمة المادة:<br>المعلمة ${esc(cfg.TEACHER)}</div><div>مديرة المدرسة:<br>${esc(cfg.PRINCIPAL)}</div><div>التاريخ:<br>${esc(hijri)}</div></div></article>`).join('')}`;
     $('#pr').onclick = () => window.print(); $('#bk').onclick = () => go('report', pi); focusMain();
   }
 

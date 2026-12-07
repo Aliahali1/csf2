@@ -5,8 +5,8 @@ const A = CSF.agent; let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('✗', m); } };
 
 // سلامة البنك
-ok(CSF.QUESTIONS.length === 25, '25 سؤالًا');
-ok(new Set(CSF.QUESTIONS.map(q => q.id)).size === 25, 'معرفات فريدة');
+ok(CSF.QUESTIONS.length === 20, '20 سؤالًا');
+ok(new Set(CSF.QUESTIONS.map(q => q.id)).size === 20, 'معرفات فريدة');
 CSF.QUESTIONS.forEach(q => {
   ok(q.options.length === 4, q.id + ' أربعة خيارات');
   ok(q.options.slice(1).every(o => o.why && o.tag), q.id + ' لكل مشتت سبب ووسم');
@@ -17,7 +17,7 @@ CSF.QUESTIONS.forEach(q => {
   ok(new Set(q.options.map(o => o.t)).size === 4, q.id + ' خيارات غير مكررة');
 });
 CSF.OUTCOMES.forEach(o => { ok(CSF.QUESTIONS.some(q => q.outcome === o.id), o.id + ' مغطى بالأسئلة'); ok(CSF.VERIFY.filter(v => v.outcome === o.id).length >= 2, o.id + ' له سؤالا تحقق'); ok(CSF.REMEDY[o.id], o.id + ' له مادة علاج'); });
-ok(CSF.QUESTIONS.filter(q => q.security).length === 6, 'ستة أسئلة أمان');
+ok(CSF.QUESTIONS.filter(q => q.security).length === 5, 'خمسة أسئلة أمان');
 CSF.VERIFY.forEach(v => ok(!CSF.QUESTIONS.some(q => q.stem === v.stem), v.id + ' ليس تكرارًا لسؤال المحطة'));
 
 // التشخيص
