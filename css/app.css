@@ -407,3 +407,21 @@ body.hc .beam, body.hc .show-card::before { display: none; }
 @media (max-width: 600px) { .explore-row { flex-direction: column; align-items: stretch; } .chest { width: 100%; display: flex; gap: 10px; align-items: center; } .chest img { width: 110px; } .report-chest { width: 100px; } }
 body.still .chest.open img { animation: none; }
 .scene.vivid::after { background: linear-gradient(180deg, rgba(30, 10, 70, .10) 0%, rgba(245, 243, 255, .18) 60%, rgba(245, 243, 255, .55) 100%); }
+/* 1.4.0: خلفيات وأوسمة المعلمة */
+.badge-img { width: 120px; height: auto; margin: 0 auto 6px; display: block; filter: drop-shadow(0 6px 14px rgba(109,40,217,.35)); }
+.badge.no .badge-img { filter: grayscale(1) opacity(.45); }
+.badge.won .badge-img { animation: badgeIn .8s var(--ease) both; }
+@keyframes badgeIn { from { transform: scale(.6) rotate(-8deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.cert-badge { width: 150px; height: auto; display: block; margin: 6px auto 0; }
+.mabrouk { width: 100%; max-width: 420px; border-radius: 18px; margin: 0 auto 8px; display: block; box-shadow: 0 10px 30px rgba(124,58,237,.35); }
+.lb-hero { height: 150px; margin: -8px -8px 12px; border-radius: 16px; background: url('../img/bg/leaderboard.webp') center 30%/cover; }
+.lib-head { background: linear-gradient(90deg, rgba(76,29,149,.85), rgba(124,58,237,.75)), url('../img/bg/library.webp') center/cover; color: #fff; }
+.lib-head .icon-btn { color: #fff; }
+.trophy-hero { position: relative; height: 220px; margin: -10px -10px 10px; border-radius: 20px; background: url('../img/bg/trophy.webp') center/cover; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
+.trophy-hero img { height: 210px; filter: drop-shadow(0 8px 18px rgba(0,0,0,.35)); }
+@media (max-width: 600px) { .badge-img { width: 92px; } .trophy-hero { height: 170px; } .trophy-hero img { height: 160px; } .lb-hero { height: 110px; } }
+body.still .badge.won .badge-img { animation: none; }
+.map-head > div { flex: 1; }
+.map-art { width: 44% !important; max-width: 460px; border-radius: 18px; box-shadow: 0 8px 24px rgba(76,29,149,.3); margin-inline-start: auto; }
+@media (max-width: 900px) { .map-art { display: none; } }
+.badge .badge-img, .cert .cert-badge { mix-blend-mode: multiply; }
