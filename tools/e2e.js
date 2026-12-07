@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
   await page.fill('#n1', 'ريم'); await page.selectOption('#c1', 'ثالث 2');
   await page.click('#reg button[type=submit]'); await page.waitForTimeout(400);
   await page.screenshot({ path: out + '/02-map.png' });
-  const wrongOn = new Set(['Q04', 'Q05', 'Q15', 'Q16', 'Q18', 'Q19']);
+  const wrongOn = new Set(['Q04', 'Q05', 'Q20', 'Q21', 'Q23', 'Q24']);
   for (let st = 1; st <= 7; st++) {
     if (!(await page.$("#start"))) await page.click(`[data-s="${st}"]`); await page.waitForTimeout(200);
     if (st === 1) await page.screenshot({ path: out + '/03-stage.png' });
@@ -23,16 +23,16 @@ const { chromium } = require('playwright');
       const qid = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('csf2.session')); const ids = CSF.QUESTIONS.filter(q => q.stage === s.stage).map(q => q.id); return ids.find(id => !s.answers.some(a => a.qid === id)); });
       if (st === 1 && qid === 'Q01') await page.screenshot({ path: out + '/04-question.png' });
       if (wrongOn.has(qid)) {
-        const fails = (qid === 'Q15' || qid === 'Q18') ? 3 : 1;
+        const fails = (qid === 'Q20' || qid === 'Q23') ? 3 : 1;
         for (let k = 0; k < fails; k++) {
           await page.click('.opt:not(.struck):not([data-oi="0"])');
-          if (k < 2) { await page.waitForSelector('#got'); if (qid === 'Q04' || (qid === 'Q15' && k === 1)) await page.screenshot({ path: out + `/05-feedback-${qid}-${k}.png` }); await page.click('#got'); }
+          if (k < 2) { await page.waitForSelector('#got'); if (qid === 'Q04' || (qid === 'Q20' && k === 1)) await page.screenshot({ path: out + `/05-feedback-${qid}-${k}.png` }); await page.click('#got'); }
         }
         if (fails === 1) await page.click('.opt[data-oi="0"]');
       } else await page.click('.opt[data-oi="0"]');
       await page.waitForSelector('#next');
-      if (qid === 'Q04' || qid === 'Q15') { await page.waitForTimeout(700); } if (qid === 'Q04' || qid === 'Q15') await page.screenshot({ path: out + `/06-diagnosis-${qid}.png` });
-      if (qid === 'Q15') { const leaked = await page.evaluate(() => document.querySelector('#diag').innerText.includes(CSF.QUESTIONS.find(q => q.id === 'Q15').options[0].t)); console.log('Q15 leaked answer:', leaked); }
+      if (qid === 'Q04' || qid === 'Q20') { await page.waitForTimeout(700); } if (qid === 'Q04' || qid === 'Q20') await page.screenshot({ path: out + `/06-diagnosis-${qid}.png` });
+      if (qid === 'Q20') { const leaked = await page.evaluate(() => document.querySelector('#diag').innerText.includes(CSF.QUESTIONS.find(q => q.id === 'Q20').options[0].t)); console.log('Q20 leaked answer:', leaked); }
       await page.click('#next'); await page.waitForTimeout(100);
     }
     if (st === 7) await page.screenshot({ path: out + '/07-stagedone.png' });
