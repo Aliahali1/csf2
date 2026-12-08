@@ -59,12 +59,14 @@
 
   /* ---------- عارض صفحات الكتاب ---------- */
   function openBook(page) {
-    let p = Math.min(126, Math.max(98, page));
+    let p = Math.min(126, Math.max(98, page)); const p0 = p;
     const d = document.createElement('div'); d.className = 'drawer'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'كتاب المهارات الرقمية');
     const prevFocus = document.activeElement;
-    const draw = () => { d.innerHTML = `<header class="lib-head"><b style="flex:1">📖 كتاب الطالبة — صفحة ${p}</b><button class="icon-btn" data-k="next" aria-label="الصفحة التالية" ${p >= 126 ? 'disabled' : ''}>›</button><button class="icon-btn" data-k="prev" aria-label="الصفحة السابقة" ${p <= 98 ? 'disabled' : ''}>‹</button><button class="icon-btn" data-k="x" aria-label="إغلاق الكتاب">✕</button></header><div class="pg"><img src="book/p${p}.webp" alt="صفحة ${p} من كتاب المهارات الرقمية، الوحدة الثالثة" loading="lazy"></div>`; d.querySelector('[data-k=x]').focus(); };
-    d.addEventListener('click', e => { const k = e.target.closest('button') && e.target.closest('button').dataset.k; if (k === 'x') { d.remove(); prevFocus && prevFocus.focus(); } if (k === 'next') { p++; draw(); } if (k === 'prev') { p--; draw(); } });
-    d.addEventListener('keydown', e => { if (e.key === 'Escape') { d.remove(); prevFocus && prevFocus.focus(); } });
+    const ICO = { x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>', next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>', prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>' };
+    const draw = () => { d.innerHTML = `<header class="lib-head"><b class="lib-title">📖 كتاب الطالبة <span class="lib-page">صفحة ${p}</span></b><button class="book-ctl close" data-k="x" aria-label="إغلاق الكتاب" title="إغلاق (Esc)">${ICO.x}<span>إغلاق</span></button></header><div class="pg"><img src="book/p${p}.webp" alt="صفحة ${p} من كتاب المهارات الرقمية، الوحدة الثالثة" loading="lazy"></div><footer class="lib-nav"><button class="book-ctl" data-k="prev" aria-label="الصفحة السابقة" title="السابقة" ${p <= 98 ? 'disabled' : ''}>${ICO.prev}<span>السابقة</span></button><span class="lib-count" aria-live="polite">${p} <small>(${98}–${126})</small></span>${p !== p0 ? `<button class="book-ctl ghost" data-k="back" aria-label="العودة إلى الصفحة ${p0}">↩ <span>صفحة ${p0}</span></button>` : ''}<button class="book-ctl" data-k="next" aria-label="الصفحة التالية" title="التالية" ${p >= 126 ? 'disabled' : ''}><span>التالية</span>${ICO.next}</button></footer>`; const f = d.querySelector('[data-k=' + (lastK || 'x') + ']:not([disabled])') || d.querySelector('[data-k=x]'); f.focus(); };
+    let lastK = '';
+    d.addEventListener('click', e => { const k = e.target.closest('button') && e.target.closest('button').dataset.k; if (k === 'x') { d.remove(); prevFocus && prevFocus.focus(); } if (k) lastK = k === 'back' ? '' : k; if (k === 'next' && p < 126) { p++; draw(); } if (k === 'prev' && p > 98) { p--; draw(); } if (k === 'back') { p = p0; draw(); } });
+    d.addEventListener('keydown', e => { if (e.key === 'Escape') { d.remove(); prevFocus && prevFocus.focus(); } if (e.key === 'ArrowLeft' && p < 126) { p++; lastK = 'next'; draw(); } if (e.key === 'ArrowRight' && p > 98) { p--; lastK = 'prev'; draw(); } });
     document.body.appendChild(d); draw();
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-book]'); if (b) openBook(+b.dataset.book); });
@@ -180,6 +182,37 @@
   function streakOf(i) { const a = playerAnswers(i); let k = 0; for (let j = a.length - 1; j >= 0; j--) { if (a[j].attempts[0] && a[j].attempts[0].chosen === 0) k++; else break; } return k; }
   const TIPS = { 1: 'فكّري: هل التعامل يتم عبر الإنترنت؟', 2: 'اسألي دائمًا: من البائع؟ ومن المشتري؟', 3: 'ميّزي بين نوع السوق ونوع السلعة.', 4: 'تذكّري ترتيب الأزرار في متجر My giftshop.', 5: 'لكل وسيلة دفع خاصية تميزها.', 6: 'ابحثي عن القفل وحرف s.', 7: 'المبالغة والغرابة إشارتا تحذير.' };
 
+  /* خريطة العالم التفاعلية: مواقع الجزر بالنسبة المئوية فوق صورة الخريطة (1672×941) */
+  const ISLANDS = { 1: [28.6, 82], 2: [28.7, 55], 3: [44.6, 35], 4: [47.8, 68.5], 5: [60.4, 55], 6: [66.4, 33.5], 7: [84.9, 51.5], 8: [83.4, 77] };
+  const TREASURE_AT = [86.1, 16];
+  function worldMap(doneCount, nextSt) {
+    const pins = C.STAGES.map(s => {
+      const done = !!S.stageDone[s.n];
+      const open = s.n === 1 || S.stageDone[s.n - 1] || (s.n === 8 && doneCount >= 7);
+      const isNext = !done && open && nextSt && nextSt.n === s.n;
+      const st = done ? S.stageDone[s.n].stars : 0;
+      const [x, y] = ISLANDS[s.n];
+      const state = done ? 'done' : isNext ? 'next' : open ? 'open' : 'locked';
+      const lbl = `المنطقة ${s.n}: ${s.title}${done ? '، مكتملة' : isNext ? '، وجهتكِ التالية' : open ? '' : '، مقفلة'}`;
+      return `<button class="map-pin ${state}" data-s="${s.n}" style="left:${x}%;top:${y}%" ${open ? '' : 'disabled'} aria-label="${esc(lbl)}" title="${esc(lbl)}">
+        <span class="pin-dot" aria-hidden="true">${done ? '✓' : open ? s.n : '🔒'}</span>
+        <span class="pin-label" aria-hidden="true">${esc(s.title)}${done ? ` <i class="pin-stars">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</i>` : ''}</span></button>`;
+    }).join('');
+    const here = nextSt && !S.stageDone[nextSt.n] ? ISLANDS[nextSt.n] : TREASURE_AT;
+    const tOpen = doneCount >= 7;
+    return `<section class="world card solid" aria-label="خريطة بوليفارد الرياض التفاعلية">
+      <div class="world-top"><h2 class="adv-title">🗺️ خريطة التحقيق في بوليفارد الرياض</h2><span class="small muted">اضغطي على جزيرة مفتوحة للانطلاق</span></div>
+      <div class="world-map">
+        <img class="world-img" src="img/bg/map.webp" srcset="img/bg/map-sm.webp 900w, img/bg/map.webp 1600w" sizes="(max-width: 900px) 100vw, 1100px" alt="خريطة مصوّرة لبوليفارد الرياض فيها جزر المراحل الثماني والكنز">
+        <span class="map-fog" aria-hidden="true">${C.STAGES.filter(s => !(s.n === 1 || S.stageDone[s.n - 1] || (s.n === 8 && doneCount >= 7))).map(s => `<i style="left:${ISLANDS[s.n][0]}%;top:${ISLANDS[s.n][1]}%"></i>`).join('')}</span>
+        ${pins}
+        <button class="map-treasure ${tOpen ? 'open' : ''}" id="mapTreasure" style="left:${TREASURE_AT[0]}%;top:${TREASURE_AT[1]}%" aria-label="${tOpen ? 'كنز نهاية الرحلة: مفتوح، اضغطي لعرض نتائج التحقيق' : 'كنز نهاية الرحلة: مقفل'}"><span aria-hidden="true">${tOpen ? '💎' : '🔒'}</span></button>
+        <span class="map-here" style="left:${here[0]}%;top:${here[1]}%" aria-hidden="true"><img src="${LUMA.clue}" alt=""><b>أنتِ هنا</b></span>
+      </div>
+      <p class="small muted" style="margin:8px 2px 0" id="mapLumaSay" role="status">${tOpen ? 'الكنز يلمع! اضغطي عليه لتفتحي نتائج التحقيق.' : `وجهتكِ التالية: «${esc(nextSt.title)}» · اتبعي المسار المضيء.`}</p>
+    </section>`;
+  }
+
   /* ----- الخريطة ----- */
   VIEWS.map = function () {
     setScene('img/bg/boulevard.webp', true);
@@ -192,8 +225,10 @@
       <section class="explore card solid" aria-label="تقدّم الاستكشاف"><div class="explore-top"><h2 class="adv-title">🧭 رحلة الاستكشاف</h2><span class="chip gold">اكتشفتِ ${Math.min(doneCount, 7)} من 7 مناطق</span></div>
       <div class="explore-bar" aria-hidden="true"><i style="width:${Math.min(doneCount, 7) / 7 * 100}%"></i></div>
       <div class="explore-row"><div style="flex:1"><h3 class="small" style="margin:10px 0 6px">🎒 حقيبة الاكتشافات</h3><ul class="finds">${finds}</ul></div>
-      <figure class="chest ${doneCount >= 7 ? 'open' : ''}"><img src="img/bg/treasure.webp" alt=""><figcaption>${doneCount >= 7 ? 'الكنز جاهز! افتحيه في «نتائج التحقيق»' : 'كنز نهاية الرحلة 🔒'}</figcaption></figure></div></section>
-      <div class="map-head card solid"><img src="${doneCount >= 7 ? LUMA.achievement : LUMA.clue}" alt="" aria-hidden="true"><div><h1 style="font-size:1.5rem;margin:0">خريطة التحقيق في بوليفارد الرياض</h1><div class="bubble" style="margin-top:6px">${doneCount === 0 ? `مرحبًا يا ${esc(S.players.map(p => p.name.split(' ')[0]).join(' و'))}! نبدأ من «بوابة المحققة». أنا متحمسة!` : doneCount >= 7 ? 'أنهيتِ كل المراحل! افتحي «نتائج التحقيق» لترَي أوسمتكِ.' : `أحسنتِ! أنهيتِ ${doneCount} من 7 مراحل. التالية: «${esc(nextSt.title)}». ${esc(TIPS[nextSt.n] || '')}`}</div>${S.room ? `<p class="small muted" style="margin:6px 0 0">غرفة ${esc(S.room)}</p>` : ''}</div><img class="map-art" src="img/bg/map.webp" alt="" aria-hidden="true"></div>
+      <figure class="chest ${doneCount >= 7 ? 'open' : ''}"><img src="img/bg/treasure-chest.webp" alt=""><figcaption>${doneCount >= 7 ? 'الكنز جاهز! افتحيه في «نتائج التحقيق»' : 'كنز نهاية الرحلة 🔒'}</figcaption></figure></div></section>
+      <div class="map-head card solid"><img src="${doneCount >= 7 ? LUMA.achievement : LUMA.clue}" alt="" aria-hidden="true"><div><h1 style="font-size:1.5rem;margin:0">خريطة التحقيق في بوليفارد الرياض</h1><div class="bubble" style="margin-top:6px">${doneCount === 0 ? `مرحبًا يا ${esc(S.players.map(p => p.name.split(' ')[0]).join(' و'))}! نبدأ من «بوابة المحققة». أنا متحمسة!` : doneCount >= 7 ? 'أنهيتِ كل المراحل! افتحي «نتائج التحقيق» لترَي أوسمتكِ.' : `أحسنتِ! أنهيتِ ${doneCount} من 7 مراحل. التالية: «${esc(nextSt.title)}». ${esc(TIPS[nextSt.n] || '')}`}</div>${S.room ? `<p class="small muted" style="margin:6px 0 0">غرفة ${esc(S.room)}</p>` : ''}</div></div>
+      ${worldMap(doneCount, nextSt)}
+      <h2 class="adv-title path-title">🗂️ قائمة المناطق</h2>
       <div class="path">${C.STAGES.map(s => {
         const qs = C.QUESTIONS.filter(q => q.stage === s.n);
         const done = !!S.stageDone[s.n];
@@ -204,7 +239,8 @@
           <img src="img/thumb-0${s.n}.webp" alt="" loading="lazy"><span class="t"><b>${esc(s.title)}</b><span class="small muted">${s.n === 8 ? 'التقرير والخطة والأوسمة' : qs.length + ' محطات'}</span> ${done ? `<span class="stars" aria-hidden="true">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span>` : ''}</span></button>`;
       }).join('')}</div>`;
     if (fresh) C.sfx.unlock();
-    app.querySelectorAll('.stage-tile').forEach(b => b.onclick = () => { const n = +b.dataset.s; n === 8 ? go('report') : go('stage', n); });
+    app.querySelectorAll('.stage-tile, .map-pin[data-s]').forEach(b => b.onclick = () => { const n = +b.dataset.s; n === 8 ? go('report') : go('stage', n); });
+    const tr = $('#mapTreasure'); if (tr) tr.onclick = () => { if (doneCount >= 7) go('report'); else { C.sfx.soft && C.sfx.soft(); const l = $('#mapLumaSay'); if (l) l.textContent = 'الكنز مقفل الآن 🔒 أنهي المناطق السبع أولًا لتفتحيه!'; } };
   };
 
   /* ----- مقدمة المرحلة ----- */
@@ -416,7 +452,7 @@
     </nav>
     ${S.players.length > 1 ? `<div class="row no-print" role="tablist" style="margin-bottom:12px">${S.players.map((p, i) => `<button role="tab" aria-selected="${i === pi}" class="btn ${i === pi ? 'btn-primary' : 'btn-ghost'}" data-p="${i}">تقرير ${esc(p.name)}</button>`).join('')}</div>` : ''}
     <div class="card solid">
-      <img class="report-chest" src="img/bg/treasure.webp" alt="" aria-hidden="true">
+      <div class="treasure-hero" role="img" aria-label="لمى بجانب كنز نهاية الرحلة المفتوح"><span class="treasure-shine" aria-hidden="true"></span><b class="treasure-cap">💎 فتحتِ كنز نهاية الرحلة!</b></div>
       <div class="luma-say"><img src="${LUMA.achievement}" alt="" aria-hidden="true"><div><span class="eyebrow">🏁 نهاية الرحلة · كنز التحقيق</span><h1 style="font-size:1.7rem;margin:0">تقرير المحققة ${esc(S.players[pi].name)}</h1><p class="muted" style="margin:0">${esc(S.players[pi].cls)} · ${S.mode === 'solo' ? 'لعب فردي' : S.mode === 'local' ? 'لعب جماعي محلي' : 'لعب عن بعد · غرفة ' + esc(S.room)}</p><div class="bubble" style="margin-top:8px">${o.score >= 0.9 ? 'إنجاز مذهل! أنتِ خبيرة تعاملات رقمية حقيقية. 🌟' : o.score >= 0.7 ? 'عمل رائع! بقيت خطوات قليلة نتجاوزها معًا في خطتكِ. 💪' : 'أنا فخورة بمثابرتكِ! خطتكِ القصيرة ستجعلكِ أقوى. 🤝'}</div></div></div>
       <div class="kpis" style="margin-top:16px">
         <div class="kpi"><b>${ans.reduce((s, a) => s + a.points, 0)}</b><span>نقطة</span></div>
