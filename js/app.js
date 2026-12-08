@@ -239,21 +239,33 @@
     let shownAt = 0; const timers = [];
     const pname = S.players[player].name.split(' ')[0];
     app.innerHTML = `<div class="q-wrap"><div class="card solid show-card">
-      <div class="luma-strip" aria-hidden="true"><img id="stripLuma" src="${LUMA.thinking}" alt=""><span id="stripSay">${esc(pick(CHEER))}</span></div>
+      <div class="luma-strip" aria-hidden="true"><img id="stripLuma" src="${LUMA.thinking}" alt=""><span id="stripSay">${esc(q.cheer || pick(CHEER))}</span></div>
       <div class="progress" aria-hidden="true"><i style="width:${idx / C.QUESTIONS.length * 100}%"></i></div>
       <div class="q-head"><span class="chip">المحطة ${idx + 1} من ${C.QUESTIONS.length}</span><span class="chip">${esc(s.title)}</span>${two && S.mode === 'local' ? `<span class="turn">دور: ${esc(S.players[player].name)}</span>` : ''}<span class="chip" id="tries">المحاولات: ${MAX}</span></div>
       <h2 class="stem" id="stem">${esc(q.stem)}</h2>
       <div class="q-tools"><button class="tool-btn" data-book="${firstPage(q.page)}"><span class="ti" aria-hidden="true">📖</span><span class="tl">الكتاب ص${esc(q.page)}</span></button><button class="tool-btn" id="hintBtn"><span class="ti" aria-hidden="true">💡</span><span class="tl">تلميح لمى</span></button><button class="tool-btn" id="readBtn"><span class="ti" aria-hidden="true">🔊</span><span class="tl">اقرئي لي</span></button></div>
+      <div class="hint-card" id="hintCard" hidden aria-live="polite"></div>
       <div class="timer" id="timer" style="--d:${cfg.DELAY_MS}ms" aria-hidden="true"><i></i></div>
       <div class="countdown" id="cdown" aria-hidden="true"></div>
       <p class="wait-note" id="wait" aria-live="polite">اقرئي السيناريو بتأنٍّ… تظهر الخيارات بعد 3 ثوانٍ.</p>
       <div class="opts frozen" id="opts" role="group" aria-labelledby="stem">${ord.map((oi, k) => `<button class="opt" data-oi="${oi}" disabled><span class="k" aria-hidden="true">${k + 1}</span><span>${esc(q.options[oi].t)}</span></button>`).join('')}</div>
       <div id="diag" aria-live="polite"></div>
     </div>
-    <aside class="side-luma" aria-hidden="true"><span class="host-tag">🧭 مرشدة الرحلة: لمى</span><img id="sideLuma" src="${LUMA.thinking}" alt=""><div class="bubble" id="sideSay">${esc(TIPS[n] || pick(CHEER))}</div></aside></div>`;
+    <aside class="side-luma" aria-hidden="true"><span class="host-tag">🧭 مرشدة الرحلة: لمى</span><img id="sideLuma" src="${LUMA.thinking}" alt=""><div class="bubble" id="sideSay">${esc(q.cheer || TIPS[n] || pick(CHEER))}</div></aside></div>`;
     const opts = $('#opts');
     const say = (img, txt) => { $('#sideLuma').src = img; $('#sideSay').textContent = txt; $('#stripLuma').src = img; $('#stripSay').textContent = txt; };
-    $('#hintBtn').onclick = () => { rec.hint = true; say(LUMA.clue, '💡 ' + q.hint); toast('💡 ' + q.hint); };
+    let hintStep = 0; const steps = q.hintSteps || [q.hint];
+    function showHint() {
+      rec.hint = true; hintStep = Math.min(hintStep + 1, steps.length);
+      const hc = $('#hintCard'); hc.hidden = false;
+      hc.innerHTML = `<img src="${LUMA.clue}" alt="" aria-hidden="true"><div><b>💡 تلميح لمى ${steps.length > 1 ? `(${hintStep} من ${steps.length})` : ''}</b><ol>${steps.slice(0, hintStep).map(t => `<li>${esc(t)}</li>`).join('')}</ol>
+        <div class="row">${hintStep < steps.length ? '<button class="btn btn-ghost btn-sm" id="moreHint">تلميح إضافي ←</button>' : ''}<button class="page-ref" data-book="${firstPage(q.page)}">📖 افتحي ص${esc(q.page)}</button></div></div>`;
+      const mh = $('#moreHint'); if (mh) mh.onclick = showHint;
+      say(LUMA.clue, steps[hintStep - 1]);
+      $('#hintBtn .tl').textContent = hintStep < steps.length ? 'تلميح إضافي' : 'التلميح ظاهر';
+      hc.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+    $('#hintBtn').onclick = showHint;
     $('#readBtn').onclick = () => C.a11y && C.a11y.speak(q.stem + '. ' + [...opts.querySelectorAll('.opt:not(.struck)')].map((b, i) => (i + 1) + ': ' + b.innerText.replace(/^\d+\s*/, '')).join('. '));
     function unlock() { opts.classList.add('show'); opts.classList.remove('frozen'); opts.querySelectorAll('.opt').forEach(b => { if (!b.classList.contains('struck')) b.disabled = false; }); shownAt = performance.now(); const f = opts.querySelector('.opt:not([disabled])'); f && f.focus(); }
     function reveal() {
@@ -294,7 +306,7 @@
         ${remote.agentOn && dg.label ? `<p><span class="pill developing">تشخيص لمى: ${esc(dg.label)}</span> ${esc(dg.text)}</p>` : ''}
         <div class="why-wrong"><b>❌ لماذا «${esc(opt.t)}» غير صحيح؟</b><br>${esc(opt.why || 'هذا الخيار لا يطابق ما ورد في الكتاب.')}</div>
         <div class="viz"><h3>🧠 ${esc(v.title)}</h3><div class="viz-g">${v.html}</div></div>
-        <p class="idea"><b>💡 تلميح لمى:</b> ${esc(q.hint)}</p>
+        <div class="idea"><b>💡 تلميح لمى:</b>${q.hintSteps ? `<ol style="margin:4px 0 0">${q.hintSteps.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : ' ' + esc(q.hint)}</div>
         ${attempt >= 2 ? `<figure class="page-fig"><img src="book/p${pg}.webp" alt="صفحة ${pg} من الكتاب" loading="lazy"><figcaption>صفحة ${pg} من كتابكِ. اضغطي «فتح الصفحة» لتكبيرها.</figcaption></figure>` : ''}
         <button class="page-ref" data-book="${pg}">📖 فتح الصفحة ${esc(q.page)} من كتاب الطالبة</button>
         <button class="btn btn-gold btn-got" id="got">فهمت، سأحاول مرة أخرى ✓</button>`, { locked: true });
@@ -306,6 +318,7 @@
         closeModal();
         btn.classList.remove('wrong'); btn.classList.add('struck');
         unlock(); const w = $('#wait'); if (w) w.textContent = 'اختاري من جديد بناءً على ما فهمتِه.';
+        say(LUMA.encourage, (attempt >= 2 ? 'محاولتكِ الأخيرة، وأنا واثقة بكِ! ' : 'أنتِ قادرة! ') + 'تذكّري: ' + steps[Math.min(attempt - 1, steps.length - 1)]);
         opts.scrollIntoView({ block: 'center', behavior: 'smooth' });
       };
       $('#got', m).addEventListener('click', got);

@@ -53,4 +53,20 @@ ok(A.plan(A.mastery(perfect)).length === 0, 'لا خطة للمتقنة');
 const rec = CSF.QUESTIONS.map((q, i) => ({ qid: q.id, outcome: q.outcome, attempts: i < 3 ? [{ chosen: 1, rt: 5000 }, { chosen: 0, rt: 3000 }] : [{ chosen: 0, rt: 7000 }] }));
 ok(A.badges({ answers: rec }).includes('explorer'), 'وسام المتمكنة بعد 3 تصحيحات');
 
+
+// تلميحات لمى: خطوتان وعبارة تحفيز لكل سؤال، ولا يحتوي التلميح نص الإجابة الصحيحة
+require('../js/coach.js');
+{
+  let p2 = 0, f2 = 0; const ok2 = (c, m) => { if (c) p2++; else { f2++; console.log('✗', m); } };
+  CSF.QUESTIONS.forEach(q => {
+    ok2(q.hintSteps && q.hintSteps.length === 2, q.id + ' تلميح من خطوتين');
+    ok2(q.cheer && q.cheer.length > 10, q.id + ' عبارة تحفيز');
+    const ans = q.options[0].t;
+    ok2(!q.hintSteps.some(h => h.includes(ans)), q.id + ' التلميح لا يكشف الإجابة');
+    const key = (ans.match(/\(([^)]+)\)/) || [])[1];
+    if (key) ok2(!q.hintSteps.some(h => h.includes(key)), q.id + ' التلميح لا يذكر ' + key);
+  });
+  pass += p2; fail += f2;
+}
 console.log(`\n${pass} نجح، ${fail} فشل`); process.exit(fail ? 1 : 0);
+

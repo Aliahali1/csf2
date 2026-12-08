@@ -434,3 +434,11 @@ body.still .badge.won .badge-img { animation: none; }
 @media (max-width: 600px) { .modal .btn-got { bottom: -18px; } }
 .a11y-btn.icon-tile { z-index: 90; }
 .mode .ico-img { height: 96px; }
+/* 1.6.0: بطاقة تلميح لمى الواضحة */
+.hint-card { display: flex; gap: 12px; align-items: flex-start; margin: 10px 0; padding: 12px 14px; border-radius: 16px; background: linear-gradient(180deg, #fffbeb, #fff); border: 2px solid #fcd34d; box-shadow: 0 6px 16px rgba(245,158,11,.18); animation: rise .3s var(--ease); }
+.hint-card img { width: 64px; height: auto; flex: none; }
+.hint-card b { font-family: var(--font-display); color: #92400e; font-size: 1.05rem; }
+.hint-card ol { margin: 6px 0 8px; padding-inline-start: 20px; font-size: 1.05rem; line-height: 1.8; color: var(--ink); }
+.hint-card li + li { margin-top: 4px; }
+.btn-sm { min-height: 40px; padding: 6px 14px; font-size: .95rem; }
+@media (max-width: 600px) { .hint-card img { width: 46px; } .hint-card ol { font-size: 1rem; } }
