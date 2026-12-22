@@ -3,7 +3,7 @@
    ============================================================ */
 window.CSF = window.CSF || {};
 CSF.CONFIG = {
-  VERSION: '1.8.0',
+  VERSION: '1.8.1',
   TITLE: 'مغامرات التعاملات الرقمية',
   SUBTITLE: 'محققة المتجر الإلكتروني في بوليفارد الرياض',
   TEACHER: 'عالية اليامي',
@@ -12,7 +12,7 @@ CSF.CONFIG = {
   CLASSES: ['ثالث 1', 'ثالث 2', 'ثالث 4'],
 
   /* رابط تطبيق الويب من Apps Script (ينتهي بـ /exec). فارغ = تعمل اللعبة وتحفظ على الجهاز فقط. */
-  BACKEND_URL: 'https://script.google.com/macros/s/AKfycbyLRo2INZ61PoR5K-5EKvrVE4FzOzdVdCz6r_8oY3DOiF_RGwtmYy3-qoEnlISJT1KM4A/exec',
+  BACKEND_URL: 'https://script.google.com/macros/s/AKfycbyuTtI_xZ_PzSmI6UFW3sPQzkTfn_3L7YLtmJcOQwGACuvgd3pVDct_5RQo07bKbXJRqA/exec',
 
   /* «وضع الجهاز» (بلا خادم) معطّل في الإصدار 1.8.0: لا يُكتب الرقم السري ولا بصمته في الشفرة العامة.
      يُتحقق من الرقم في Apps Script فقط (Script properties ← TEACHER_PIN). */
