@@ -76,7 +76,7 @@ function doGet(e) {
     var f = ps.slice().sort(function (a, b) { return b.first_pct - a.first_pct || a.avg_rt_s - b.avg_rt_s; })[0];
     return json({ players: ps, fastest: f.name });
   }
-  return json({ ok: true, app: 'csf2' });
+  return json({ ok: true, app: 'csf2', v: '1.9.0' });   // رقم الإصدار للتحقق من النشر
 }
 
 function doPost(e) {
