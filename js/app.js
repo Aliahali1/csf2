@@ -113,7 +113,7 @@
         <li>ترسل لمعلمتكِ تقريرًا. المعلمة هي صاحبة القرار، وتستطيع إيقاف لمى.</li>
       </ul>
       <p><b>ما يُحفظ:</b> اسمكِ الأول وفصلكِ وإجاباتكِ وأزمنتها فقط، على هذا الجهاز وفي جدول المعلمة، مدة ${esc(cfg.RETENTION)}. لا يُرسل شيء إلى أي خدمة ذكاء اصطناعي.</p>
-      <p><b>حقكِ:</b> أن تطلبي من معلمتكِ تصحيح بياناتكِ أو حذفها.</p>
+      <p><b>حقكِ:</b> يمكن لولي أمركِ طلب الاطلاع على بياناتكِ أو تصحيحها أو حذفها أو الانسحاب من البحث عن طريق المدرسة. تُنشر النتائج مجمّعة دون أسماء.</p>
       <details><summary>بطاقة الوكيلة الكاملة</summary><table><tbody>${A.CARD.rows.map(r => `<tr><th scope="row">${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}</tbody></table></details>
       <button class="btn btn-primary btn-got" id="ok">فهمت</button>`);
     $('#ok').onclick = closeModal;
@@ -128,9 +128,9 @@
       <div class="luma-say" style="margin-bottom:16px"><img src="${LUMA.detective}" alt="" aria-hidden="true"><div class="bubble"><b>بطاقة المحققة.</b> اكتبي اسمكِ الأول واختاري فصلكِ لنبدأ.${two ? ' وتكتب صديقتكِ اسمها أيضًا.' : ''}</div></div>
       <h1 style="font-size:1.6rem">${mode === 'solo' ? 'اللعب الفردي' : two ? 'اللعب مع صديقتي على نفس الجهاز' : 'اللعب مع صديقتي عن بعد'}</h1>
       <form id="reg" novalidate>
-        <div class="field"><label for="n1">${two ? 'اسم الطالبة الأولى' : 'اسمكِ'}</label><input id="n1" autocomplete="given-name" maxlength="40" required></div>
+        <div class="field"><label for="n1">${two ? 'الاسم الأول للطالبة الأولى' : 'اسمكِ الأول فقط'}</label><input id="n1" autocomplete="off" maxlength="20" required></div>
         <div class="field"><label for="c1">الفصل</label><select id="c1" required>${clsOpts}</select></div>
-        ${two ? `<div class="field"><label for="n2">اسم الطالبة الثانية</label><input id="n2" maxlength="40" required></div><div class="field"><label for="c2">فصلها</label><select id="c2" required>${clsOpts}</select></div>` : ''}
+        ${two ? `<div class="field"><label for="n2">الاسم الأول للطالبة الثانية</label><input id="n2" autocomplete="off" maxlength="20" required></div><div class="field"><label for="c2">فصلها</label><select id="c2" required>${clsOpts}</select></div>` : ''}
         ${mode === 'remote' ? `<fieldset class="field" style="border:0;padding:0"><legend style="font-weight:600;color:var(--violet-900)">الغرفة</legend>
           <div class="row"><label class="row"><input type="radio" name="rm" value="new" checked> إنشاء غرفة جديدة</label><label class="row"><input type="radio" name="rm" value="join"> الانضمام بكود</label></div>
           <div class="field" id="joinBox" hidden><label for="code">كود الغرفة (6 أرقام)</label><input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" dir="ltr"></div></fieldset>` : ''}
@@ -141,11 +141,12 @@
     if (mode === 'remote') app.querySelectorAll('[name=rm]').forEach(r => r.onchange = () => { $('#joinBox').hidden = r.value !== 'join' || !r.checked; if (r.value === 'new' && r.checked) $('#joinBox').hidden = true; });
     $('#reg').onsubmit = e => {
       e.preventDefault();
-      const n1 = $('#n1').value.trim(), c1 = $('#c1').value;
+      const first = v => v.replace(/\s+/g, ' ').trim().split(' ')[0].slice(0, 20);   // الاسم الأول فقط (تقليل البيانات)
+      const n1 = first($('#n1').value), c1 = $('#c1').value;
       if (n1.length < 2) return $('#err').textContent = 'اكتبي الاسم (حرفان على الأقل).';
       if (!c1) return $('#err').textContent = 'اختاري الفصل من القائمة.';
       const players = [{ name: n1, cls: c1 }];
-      if (two) { const n2 = $('#n2').value.trim(), c2 = $('#c2').value; if (n2.length < 2 || !c2) return $('#err').textContent = 'أكملي اسم الطالبة الثانية وفصلها.'; players.push({ name: n2, cls: c2 }); }
+      if (two) { const n2 = first($('#n2').value), c2 = $('#c2').value; if (n2.length < 2 || !c2) return $('#err').textContent = 'أكملي اسم الطالبة الثانية وفصلها.'; players.push({ name: n2, cls: c2 }); }
       let room = '';
       if (mode === 'remote') {
         const join = app.querySelector('[name=rm]:checked').value === 'join';
@@ -542,14 +543,14 @@
   function bindStars(root) { root.querySelectorAll('.rating').forEach(r => r.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; r.dataset.v = b.dataset.v; r.querySelectorAll('button').forEach(x => { const on = +x.dataset.v <= +b.dataset.v; x.setAttribute('aria-pressed', on); x.setAttribute('aria-checked', x === b); }); })); }
   function peerReview() {
     const pairs = S.mode === 'local' ? [[0, 1], [1, 0]] : [[0, null]];
-    const m = modal(`<h2 id="mTitle">قيّمي زميلتكِ</h2>${pairs.map(([a, b], k) => `<fieldset style="border:1px solid var(--violet-100);border-radius:12px;margin-bottom:12px"><legend><b>${esc(S.players[a].name)}</b> تقيّم ${b != null ? '<b>' + esc(S.players[b].name) + '</b>' : 'صديقتها في الغرفة'}</legend>${b == null ? `<div class="field"><label for="pn">اسم صديقتكِ</label><input id="pn" maxlength="40"></div>` : ''}<p class="small">مستوى التفاعل والتشارك:</p>${stars('r' + k)}<div class="field"><label for="w${k}">كلمة شكر</label><input id="w${k}" maxlength="80"></div></fieldset>`).join('')}<p class="err" id="perr" role="alert"></p><button class="btn btn-primary btn-got" id="send">إرسال التقييم</button>`);
+    const m = modal(`<h2 id="mTitle">قيّمي زميلتكِ</h2>${pairs.map(([a, b], k) => `<fieldset style="border:1px solid var(--violet-100);border-radius:12px;margin-bottom:12px"><legend><b>${esc(S.players[a].name)}</b> تقيّم ${b != null ? '<b>' + esc(S.players[b].name) + '</b>' : 'صديقتها في الغرفة'}</legend>${b == null ? `<div class="field"><label for="pn">اسم صديقتكِ</label><input id="pn" maxlength="40"></div>` : ''}<p class="small">مستوى التفاعل والتشارك:</p>${stars('r' + k)}<div class="field"><label for="w${k}">كلمة شكر (تظهر لزميلتكِ الآن ولا تُحفظ)</label><input id="w${k}" maxlength="80"></div></fieldset>`).join('')}<p class="err" id="perr" role="alert"></p><button class="btn btn-primary btn-got" id="send">إرسال التقييم</button>`);
     bindStars(m);
     $('#send', m).onclick = () => {
       const vals = pairs.map((_, k) => +($('#r' + k, m).dataset.v || 0));
       if (vals.some(v => !v)) return $('#perr', m).textContent = 'اختاري عدد النجوم.';
       pairs.forEach(([a, b], k) => {
         const to = b != null ? S.players[b].name : ($('#pn', m).value.trim() || 'صديقة الغرفة');
-        C.sync.send('Peer_Evaluations', { sid: S.sid, room: S.room, from: S.players[a].name, cls: S.players[a].cls, to, stars: vals[k], thanks: $('#w' + k, m).value.trim() });
+        C.sync.send('Peer_Evaluations', { sid: S.sid, room: S.room, from: S.players[a].name, cls: S.players[a].cls, to: String(to).split(' ')[0].slice(0, 20), stars: vals[k], thanks: '' });   // نص الشكر يبقى على الشاشة ولا يُرسل
         if (b != null && vals[k] === 5) { S.badges[b] = S.badges[b] || []; if (!S.badges[b].includes('coop')) { S.badges[b].push('coop'); C.sync.send('Digital_Badges_Log', { sid: S.sid, name: S.players[b].name, cls: S.players[b].cls, badge: BADGES.coop.name }); } }
       });
       S.peerDone = true; save(); closeModal(); toast('شكرًا! وصل التقييم.'); go('report');
@@ -571,12 +572,12 @@
     el.outerHTML = `<table><thead><tr><th>#</th><th>الاسم</th><th>النقاط</th><th>الزمن</th></tr></thead><tbody>${r.rows.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${esc(x.points)}</td><td>${esc(x.avg_rt_s)} ث</td></tr>`).join('')}</tbody></table>`;
   }
   function gameFeedback() {
-    const m = modal(`<h2 id="mTitle">ما رأيكِ في اللعبة؟</h2><p>مدى المتعة:</p>${stars('fun')}<p>سهولة الاستخدام:</p>${stars('ease')}<div class="field"><label for="fbw">اقتراح (اختياري)</label><textarea id="fbw" rows="2" maxlength="200"></textarea></div><p class="err" id="ferr" role="alert"></p><button class="btn btn-primary btn-got" id="send">إرسال</button>`);
+    const m = modal(`<h2 id="mTitle">ما رأيكِ في اللعبة؟</h2><p>مدى المتعة:</p>${stars('fun')}<p>سهولة الاستخدام:</p>${stars('ease')}<div class="field"><label for="fbw">اقتراح (اختياري، قوليه لمعلمتكِ؛ لا يُحفظ هنا)</label><textarea id="fbw" rows="2" maxlength="200"></textarea></div><p class="err" id="ferr" role="alert"></p><button class="btn btn-primary btn-got" id="send">إرسال</button>`);
     bindStars(m);
     $('#send', m).onclick = () => {
       const f = +($('#fun', m).dataset.v || 0), e = +($('#ease', m).dataset.v || 0);
       if (!f || !e) return $('#ferr', m).textContent = 'اختاري النجوم في السؤالين.';
-      S.players.forEach(p => C.sync.send('Game_Feedback', { sid: S.sid, name: p.name, cls: p.cls, fun: f, ease: e, comment: $('#fbw', m).value.trim() }));
+      S.players.forEach(p => C.sync.send('Game_Feedback', { sid: S.sid, name: p.name, cls: p.cls, fun: f, ease: e, comment: '' }));   // الاقتراح الحر لا يُرسل (تقليل البيانات)
       S.feedbackDone = true; save(); closeModal(); toast('شكرًا لرأيكِ!'); go('report');
     };
   }

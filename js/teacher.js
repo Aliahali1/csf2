@@ -15,7 +15,7 @@
   function login(msg) {
     root.innerHTML = `<div class="card solid" style="max-width:480px;margin:10vh auto 0">
       <div class="luma-say"><img src="img/luma-detective.webp" alt="" aria-hidden="true" style="width:80px"><div class="bubble">مرحبًا أستاذة ${esc(cfg.TEACHER)}. أدخلي الرقم السري لعرض بيانات الطالبات.</div></div>
-      <form id="lf" style="margin-top:14px"><div class="field"><label for="pin">الرقم السري</label><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" required></div>
+      <form id="lf" style="margin-top:14px"><div class="field"><label for="pin">الرقم السري</label><input id="pin" type="password" autocomplete="current-password" maxlength="64" required></div>
       <p class="err" role="alert">${esc(msg || '')}</p><button class="btn btn-primary" id="login" type="submit">دخول</button></form>
       <p class="small muted" style="margin-top:10px">${C.sync.hasBackend() ? 'يُتحقق من الرقم في خادم Google الخاص بكِ.' : 'وضع الجهاز: لم يُربط خادم Google بعد، فتعرض اللوحة بيانات هذا الجهاز فقط.'}</p></div>`;
     $('#lf').onsubmit = async e => {
@@ -25,6 +25,7 @@
         if (!r || !r.token) return login(r && r.error ? r.error : 'الرقم السري غير صحيح، حاولي مرة أخرى.');
         token = r.token; sessionStorage.setItem(TK, token); load();
       } else {
+        if (!cfg.LOCAL_PIN_SHA256) return login('وضع الجهاز معطّل. اربطي اللعبة بخادم Apps Script.');
         if ((await sha(pin)) !== cfg.LOCAL_PIN_SHA256) return login('الرقم السري غير صحيح، حاولي مرة أخرى.');
         token = 'local'; sessionStorage.setItem(TK, token); load();
       }

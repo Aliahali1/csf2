@@ -13,8 +13,9 @@
   /** يسجّل حدثًا (sheet = اسم الورقة في Google Sheets) */
   function send(sheet, row) {
     const ev = Object.assign({ sheet, at: new Date().toISOString(), id: Math.random().toString(36).slice(2, 10) }, row);
-    const all = rd(LOG, []); all.push(ev); if (all.length > 4000) all.splice(0, all.length - 4000); wr(LOG, all);
+    // مع الخادم لا يُحتفظ بسجل دائم على جهاز الطالبة؛ يبقى الحدث في صندوق الإرسال حتى يصل ثم يُحذف.
     if (url()) { const q = rd(OUT, []); q.push(ev); wr(OUT, q); flush(); }
+    else { const all = rd(LOG, []); all.push(ev); if (all.length > 4000) all.splice(0, all.length - 4000); wr(LOG, all); }
     return ev;
   }
   async function flush() {
@@ -24,7 +25,7 @@
       let q = rd(OUT, []);
       while (q.length) {
         const batch = q.slice(0, 20);
-        const r = await fetch(url(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'log', events: batch }) });
+        const r = await fetch(url(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'log', events: batch, token: sessionStorage.getItem('csf2.teacher.token') || '' }) });
         if (!r.ok) throw new Error('HTTP ' + r.status);
         q = rd(OUT, []).slice(batch.length); wr(OUT, q);
       }
@@ -40,6 +41,7 @@
     if (!url()) return null;
     try { const r = await fetch(url(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }); return await r.json(); } catch (e) { return null; }
   }
+  if (url()) { try { localStorage.removeItem(LOG); } catch (e) {} }   // تنظيف السجل المحلي من الإصدارات السابقة
   window.addEventListener('online', flush);
   setTimeout(flush, 1500);
 
