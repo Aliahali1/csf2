@@ -193,7 +193,7 @@
       <div class="card solid" style="margin-top:14px"><h2>ربط Google Sheets</h2><p>${C.sync.hasBackend() ? 'اللعبة مرتبطة بخادمكِ.' : 'غير مرتبطة بعد. الخطوات في ملف README (القسم «الربط بـ Google Sheets»): انسخي backend/Code.gs إلى Apps Script، شغّلي setup، انشري تطبيق ويب، ثم ضعي الرابط في js/config.js.'}</p></div>`;
     $('#xl').onclick = async () => {
       $('#xs').textContent = 'جارٍ التجهيز…';
-      if (!window.XLSX) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); }).catch(() => {});
+      if (!window.XLSX) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'js/vendor/xlsx.full.min.js'; sc.integrity = 'sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT'; sc.onload = res;   /* نسخة ثابتة داخل المستودع (SheetJS 0.20.3، Apache-2.0) مع بصمة تحقق */ sc.onerror = rej; document.head.appendChild(sc); }).catch(() => {});
       if (!window.XLSX) return $('#xs').textContent = 'تعذّر تحميل مكتبة Excel. تحققي من الاتصال.';
       const wb = XLSX.utils.book_new();
       const sum = S.map(s => Object.assign({ 'الاسم': s.name, 'الفصل': s.cls, 'المحطات': s.answers.length, 'التحصيل %': Math.round(s.overall.score * 100), 'صحيحة أولى': s.overall.first, 'الأوسمة': s.final ? s.final.badges : '' }, Object.fromEntries(C.OUTCOMES.map(o => [o.short + ' %', Math.round(s.mastery[o.id].score * 100)])), { 'العلاج': (s.remed || []).map(r => r.outcome_title + ': ' + r.status).join(' | '), 'قرار المعلمة': (decisions()[s.sid + '|' + s.name] || {}).label || '' }));
