@@ -620,7 +620,7 @@
     }
     const lines = Q.map(x => `<li><b>${esc(x.name)}</b>: ${!x.stations ? `أجبتِ ${x.n} من ${x.N} محطة، وبقيت ${x.N - x.n}.` : 'أنهيتِ المحطات، وبقيت أسئلة التحقق من خطتكِ العلاجية.'}</li>`).join('');
     const m = modal(`<h2 id="mTitle">⏳ لم تكملي اللعبة بعد</h2><img src="${LUMA.encourage}" alt="" aria-hidden="true" style="height:140px;display:block;margin:0 auto 8px">
-      <ul>${lines}</ul><p>لا يمكن الخروج قبل الإكمال. أكملي الآن، وستجدين زر الخروج متاحًا بعد الانتهاء.</p>
+      <ul>${lines}</ul><p>لا يمكن الخروج قبل الإكمال. أكملي الآن، ويمكنكِ الخروج بعد الانتهاء.</p>
       <div class="row" style="justify-content:center"><button class="btn btn-primary" id="xGo" type="button">أكملي اللعبة</button></div>`, { locked: true });
     $('#xGo', m).onclick = () => { closeModal(); go(allSt ? (Q.some(x => x.needVerify) ? 'verify' : 'report') : 'map', Math.max(0, Q.findIndex(x => x.needVerify))); };
   }
@@ -635,7 +635,7 @@
   /* ---------- بدء التشغيل ---------- */
   const sndUi = () => { const m = C.sfx.muted, b = $('#soundBtn'); b.querySelector('.ti').textContent = m ? '🔇' : '🔊'; b.setAttribute('aria-pressed', String(!m)); b.querySelector('.tl').textContent = m ? 'الصوت مكتوم' : 'الصوت'; };
   $('#soundBtn').onclick = () => { C.sfx.toggle(); sndUi(); }; sndUi();
-  $('#exitBtn').onclick = exitGame;
+  $('#exitBtn').onclick = e => { e.preventDefault(); exitGame(); };
   $('#homeBtn').onclick = () => go(S && S.players ? 'map' : 'welcome');
   $('#bookBtn').onclick = () => { const q = document.querySelector('.q-tools [data-book], .plan-item [data-book]'); openBook(q ? +q.dataset.book : 98); };
   $('#brand').onclick = e => { e.preventDefault(); go(S && S.players ? 'map' : 'welcome'); };
