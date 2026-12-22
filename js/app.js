@@ -490,7 +490,7 @@
     on('lb', leaderboard);
     on('fb', gameFeedback);
     on('print', () => window.print());
-    on('bye', () => go('goodbye'));
+    on('bye', exitGame);
   };
 
   /* ----- أسئلة التحقق ----- */
@@ -596,6 +596,36 @@
     $('#pr').onclick = () => window.print(); $('#bk').onclick = () => go('report', pi); focusMain();
   }
 
+  /* ----- الخروج: لا يُسمح به قبل إكمال اللعبة (المحطات الـ 25 وأسئلة التحقق إن وُجدت خطة) ----- */
+  function progress() {
+    if (!S || !S.players) return null;
+    const N = C.QUESTIONS.length;
+    return S.players.map((p, i) => {
+      const n = playerAnswers(i).length, stations = n >= N;
+      const plan = stations && S.plans ? S.plans[i] : null, hasPlan = !!(plan && plan.length), verified = !!(S.verify && S.verify[i]);
+      return { name: p.name, n, N, stations, hasPlan, needVerify: hasPlan && !verified, done: stations && !!S.plans && (!hasPlan || verified) };
+    });
+  }
+  function exitGame() {
+    const P = progress();
+    if (!P) return go('welcome');
+    if (S.finished) return go('goodbye');
+    const allSt = P.every(x => x.stations);
+    if (allSt && !S.plans) ensurePlans();
+    const Q = progress(), done = Q.every(x => x.done);
+    if (done) {
+      const m = modal(`<h2 id="mTitle">✅ أكملتِ اللعبة</h2><p>أنهيتِ المحطات الـ ${C.QUESTIONS.length}${Q.some(x => x.hasPlan) ? ' وأسئلة التحقق' : ''}. يمكنكِ الخروج الآن.</p>
+        <div class="row" style="justify-content:center"><button class="btn btn-primary" id="xOk" type="button">الخروج</button><button class="btn btn-ghost" id="xStay" type="button">البقاء</button></div>`);
+      $('#xOk', m).onclick = () => go('goodbye'); $('#xStay', m).onclick = closeModal; return;
+    }
+    const lines = Q.map(x => `<li><b>${esc(x.name)}</b>: ${!x.stations ? `أجبتِ ${x.n} من ${x.N} محطة، وبقيت ${x.N - x.n}.` : 'أنهيتِ المحطات، وبقيت أسئلة التحقق من خطتكِ العلاجية.'}</li>`).join('');
+    const m = modal(`<h2 id="mTitle">⏳ لم تكملي اللعبة بعد</h2><img src="${LUMA.encourage}" alt="" aria-hidden="true" style="height:140px;display:block;margin:0 auto 8px">
+      <ul>${lines}</ul><p>لا يمكن الخروج قبل الإكمال. أكملي الآن، وستجدين زر الخروج متاحًا بعد الانتهاء.</p>
+      <div class="row" style="justify-content:center"><button class="btn btn-primary" id="xGo" type="button">أكملي اللعبة</button></div>`, { locked: true });
+    $('#xGo', m).onclick = () => { closeModal(); go(allSt ? (Q.some(x => x.needVerify) ? 'verify' : 'report') : 'map', Math.max(0, Q.findIndex(x => x.needVerify))); };
+  }
+  window.addEventListener('beforeunload', e => { const P = progress(); if (P && !S.finished && !P.every(x => x.done)) { e.preventDefault(); e.returnValue = ''; } });
+
   VIEWS.goodbye = function () {
     setScene('img/bg/celebrate.webp'); S.finished = true; save();
     app.innerHTML = `<div class="card" style="max-width:640px;margin:8vh auto 0;text-align:center"><img class="mabrouk" src="img/bg/mabrouk.webp" alt="مبروك!"><img src="${LUMA.goodbye}" alt="" aria-hidden="true" style="height:280px;margin:auto"><h1 style="font-size:1.7rem">إلى اللقاء يا محققة!</h1><p>تذكّري دائمًا: https والقفل، وإشارات الثقة، ولا تشاركي كلمة مرورك مع أحد.</p><button class="btn btn-primary" id="home">الصفحة الرئيسية</button></div>`;
@@ -605,6 +635,7 @@
   /* ---------- بدء التشغيل ---------- */
   const sndUi = () => { const m = C.sfx.muted, b = $('#soundBtn'); b.querySelector('.ti').textContent = m ? '🔇' : '🔊'; b.setAttribute('aria-pressed', String(!m)); b.querySelector('.tl').textContent = m ? 'الصوت مكتوم' : 'الصوت'; };
   $('#soundBtn').onclick = () => { C.sfx.toggle(); sndUi(); }; sndUi();
+  $('#exitBtn').onclick = exitGame;
   $('#homeBtn').onclick = () => go(S && S.players ? 'map' : 'welcome');
   $('#bookBtn').onclick = () => { const q = document.querySelector('.q-tools [data-book], .plan-item [data-book]'); openBook(q ? +q.dataset.book : 98); };
   $('#brand').onclick = e => { e.preventDefault(); go(S && S.players ? 'map' : 'welcome'); };
