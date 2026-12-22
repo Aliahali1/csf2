@@ -1,6 +1,7 @@
 /* ============================================================
    لوحة المعلمة: المتابعة، تقرير العلاج، تحليل الأسئلة، الإشراف على الوكيلة، التصدير
-   مصدر البيانات: خادم Apps Script (بعد التحقق من الرقم السري في الخادم) أو بيانات هذا الجهاز.
+   مصدر البيانات (الإصدار 1.9.0): ملف Excel تنزّله المعلمة من جدول Google وترفعه هنا. يُقرأ داخل المتصفح فقط،
+   ويبقى في ذاكرة الصفحة، ولا يُرسل إلى أي جهة ولا يُحفظ. اللوحة لا تتصل بخادم Apps Script.
    ============================================================ */
 (function () {
   const C = window.CSF, cfg = C.CONFIG, A = C.agent;
@@ -8,44 +9,60 @@
   const root = $('#t');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const TK = 'csf2.teacher.token', DECK = 'csf2.teacher.decisions', STOPK = 'csf2.agent.stopped.local';
-  let token = sessionStorage.getItem(TK), D = null, source = '', settings = { agentOn: true }, tab = 'overview', clsFilter = '';
+  let D = null, source = '', settings = { agentOn: true }, tab = 'overview', clsFilter = '', DEC = {};
+  try { sessionStorage.removeItem(TK); localStorage.removeItem(DECK); } catch (e) {}   // تنظيف بقايا الإصدارات السابقة
+  const MAX_MB = 10;
+  const NEED = { Attempts_Log: ['at', 'sid', 'name', 'cls', 'mode', 'room', 'stage', 'qid', 'outcome', 'attempt', 'chosen', 'correct', 'rt_ms', 'diagnosis', 'tag'],
+    Solo_Attempts: ['at', 'sid', 'name', 'cls', 'mode', 'room', 'total_points', 'score_pct', 'first_pct', 'mastered_via_feedback', 'avg_rt_s', 'badges', 'mastery', 'plan'] };
+  const OPTIONAL = ['Remediation', 'Group_Sessions', 'Peer_Evaluations', 'Digital_Badges_Log', 'Game_Feedback', 'Sessions', 'Teacher_Decisions', 'Settings'];
+  function loadXLSX() {
+    if (window.XLSX) return Promise.resolve();
+    return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'js/vendor/xlsx.full.min.js'; sc.integrity = 'sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+  }
+  async function readFile(f) {
+    if (!f) throw new Error('اختاري ملفًا أولًا.');
+    if (!/\.xlsx$/i.test(f.name)) throw new Error('يُقبل ملف ‎.xlsx فقط (لا ‎.xlsm ولا ‎.xls ولا ‎.csv).');
+    if (f.size === 0 || f.size > MAX_MB * 1024 * 1024) throw new Error(`حجم الملف غير مقبول (الحد ${MAX_MB} ميغابايت).`);
+    const buf = new Uint8Array(await f.arrayBuffer());
+    if (!(buf[0] === 0x50 && buf[1] === 0x4B && buf[2] === 3 && buf[3] === 4)) throw new Error('الملف ليس ملف Excel صالحًا (التوقيع غير صحيح).');
+    try { await loadXLSX(); } catch (e) { throw new Error('تعذّر تحميل قارئ Excel.'); }
+    let wb; try { wb = XLSX.read(buf, { type: 'array', cellDates: true, cellFormula: false, cellHTML: false, bookVBA: true, bookFiles: true }); } catch (e) { throw new Error('تعذرت قراءة الملف؛ قد يكون معطوبًا.'); }
+    const keys = (wb.keys || []).map(String);
+    if (wb.vbaraw || keys.some(k => /vbaProject\.bin$/i.test(k))) throw new Error('الملف يحتوي ماكرو؛ رُفض.');
+    if (keys.some(k => /externalLinks\//i.test(k))) throw new Error('الملف يحتوي روابط خارجية؛ رُفض.');
+    const rows = name => XLSX.utils.sheet_to_json(wb.Sheets[name], { defval: '', raw: true }).map(r => { Object.keys(r).forEach(k => { if (r[k] instanceof Date) r[k] = r[k].toISOString(); }); return r; });
+    const out = {};
+    for (const name of Object.keys(NEED)) {
+      if (!wb.Sheets[name]) throw new Error(`لا توجد ورقة «${name}». هل هذا ملف جدول التجريبية csf2؟`);
+      const head = (XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1 })[0] || []).map(String);
+      const miss = NEED[name].filter(k => !head.includes(k)); if (miss.length) throw new Error(`أعمدة ناقصة في ورقة «${name}»: ${miss.join('، ')}`);
+      out[name] = rows(name);
+    }
+    OPTIONAL.forEach(n => out[n] = wb.Sheets[n] ? rows(n) : []);
+    const foreign = out.Attempts_Log.concat(out.Solo_Attempts).filter(r => !cfg.CLASSES.includes(String(r.cls))).length;
+    if (foreign) throw new Error(`في الملف ${foreign} صفًا من فصول خارج التجريبية؛ تأكدي أنه ملف csf2 لا csf2.1.`);
+    return out;
+  }
 
   async function sha(s) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
 
   function login(msg) {
-    root.innerHTML = `<div class="card solid" style="max-width:480px;margin:10vh auto 0">
-      <div class="luma-say"><img src="img/luma-detective.webp" alt="" aria-hidden="true" style="width:80px"><div class="bubble">مرحبًا أستاذة ${esc(cfg.TEACHER)}. أدخلي الرقم السري لعرض بيانات الطالبات.</div></div>
-      <form id="lf" style="margin-top:14px"><div class="field"><label for="pin">الرقم السري</label><input id="pin" type="password" autocomplete="current-password" maxlength="64" required></div>
-      <p class="err" role="alert">${esc(msg || '')}</p><button class="btn btn-primary" id="login" type="submit">دخول</button></form>
-      <p class="small muted" style="margin-top:10px">${C.sync.hasBackend() ? 'يُتحقق من الرقم في خادم Google الخاص بكِ.' : 'وضع الجهاز: لم يُربط خادم Google بعد، فتعرض اللوحة بيانات هذا الجهاز فقط.'}</p></div>`;
+    D = null; DEC = {};
+    root.innerHTML = `<div class="card solid" style="max-width:560px;margin:8vh auto 0">
+      <div class="luma-say"><img src="img/luma-detective.webp" alt="" aria-hidden="true" style="width:80px"><div class="bubble">مرحبًا أستاذة ${esc(cfg.TEACHER)}. ارفعي ملف Excel المنزَّل من جدول التجريبية لعرض بيانات الطالبات.</div></div>
+      <ol class="small" style="line-height:1.9;margin:12px 0"><li>افتحي جدول Google الخاص بالتجريبية (csf2).</li><li>ملف ← تنزيل ← Microsoft Excel (.xlsx).</li><li>اختاري الملف هنا. يُقرأ داخل هذا المتصفح فقط ولا يُرسل ولا يُحفظ.</li></ol>
+      <form id="lf"><div class="field"><label for="xfile">ملف Excel</label><input id="xfile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required></div>
+      <p class="err" role="alert">${esc(msg || '')}</p><button class="btn btn-primary" id="login" type="submit">عرض البيانات</button></form></div>`;
     $('#lf').onsubmit = async e => {
-      e.preventDefault(); const pin = $('#pin').value.trim();
-      if (C.sync.hasBackend()) {
-        const r = await C.sync.post({ action: 'login', pin });
-        if (!r || !r.token) return login(r && r.error ? r.error : 'الرقم السري غير صحيح، حاولي مرة أخرى.');
-        token = r.token; sessionStorage.setItem(TK, token); load();
-      } else {
-        if (!cfg.LOCAL_PIN_SHA256) return login('وضع الجهاز معطّل. اربطي اللعبة بخادم Apps Script.');
-        if ((await sha(pin)) !== cfg.LOCAL_PIN_SHA256) return login('الرقم السري غير صحيح، حاولي مرة أخرى.');
-        token = 'local'; sessionStorage.setItem(TK, token); load();
-      }
+      e.preventDefault(); const inp = $('#xfile'); const f = inp.files[0];
+      try { D = await readFile(f); } catch (err) { return login(err.message || 'تعذرت قراءة الملف.'); } finally { inp.value = ''; }
+      const st = {}; (D.Settings || []).forEach(r => st[r.key] = String(r.value).toUpperCase() === 'TRUE');
+      settings = { agentOn: st.agentOn !== false }; source = 'ملف Excel مرفوع (' + f.name + ')';
+      ['Attempts_Log', 'Solo_Attempts', 'Remediation', 'Group_Sessions', 'Peer_Evaluations', 'Digital_Badges_Log', 'Game_Feedback', 'Sessions', 'Teacher_Decisions'].forEach(k => D[k] = D[k] || []);
+      render();
     };
-    $('#pin').focus();
   }
-
-  async function load() {
-    root.innerHTML = '<p class="card solid">جارٍ تحميل البيانات…</p>';
-    if (token !== 'local' && C.sync.hasBackend()) {
-      const r = await C.sync.post({ action: 'data', token });
-      if (!r || r.error) { sessionStorage.removeItem(TK); return login(r && r.error ? r.error : 'انتهت الجلسة، ادخلي مرة أخرى.'); }
-      D = r.sheets; settings = r.settings || settings; source = 'جدول Google';
-    } else {
-      D = {}; C.sync.localEvents().forEach(e => { (D[e.sheet] = D[e.sheet] || []).push(e); });
-      settings.agentOn = !localStorage.getItem(STOPK); source = 'هذا الجهاز فقط';
-    }
-    ['Attempts_Log', 'Solo_Attempts', 'Remediation', 'Group_Sessions', 'Peer_Evaluations', 'Digital_Badges_Log', 'Game_Feedback', 'Sessions', 'Teacher_Decisions'].forEach(k => D[k] = D[k] || []);
-    render();
-  }
+  window.addEventListener('pagehide', () => { D = null; DEC = {}; });
 
   /* ---------- تجميع الطالبات ---------- */
   function students() {
@@ -61,21 +78,21 @@
   }
   const pct = x => Math.round(x * 100) + '%';
   const lvCls = v => v >= cfg.MASTERY.mastered ? 'h-m' : v >= cfg.MASTERY.developing ? 'h-d' : 'h-n';
-  const decisions = () => C.store.rd(DECK, {});
+  const decisions = () => DEC;   // في الذاكرة فقط؛ تُصدَّر مع ملف Excel
 
   /* ---------- العرض ---------- */
   const TABS = [['overview', 'نظرة عامة'], ['students', 'الطالبات'], ['remed', 'تقرير العلاج'], ['questions', 'تحليل الأسئلة'], ['groups', 'الجماعي والتقييمات'], ['agent', 'وكيلة التشخيص'], ['export', 'التصدير والإعداد']];
   function render() {
-    $('#who').innerHTML = `<span class="chip">المصدر: ${esc(source)}</span><span class="chip ${settings.agentOn ? '' : 'gold'}">لمى: ${settings.agentOn ? 'تعمل' : 'موقوفة'}</span><button class="icon-btn" id="out" aria-label="تسجيل الخروج">⎋</button>`;
-    $('#out').onclick = () => { sessionStorage.removeItem(TK); token = null; if (C.sync.hasBackend()) C.sync.post({ action: 'logout', token }); login(); };
+    $('#who').innerHTML = `<span class="chip">المصدر: ${esc(source)}</span><span class="chip ${settings.agentOn ? '' : 'gold'}">لمى: ${settings.agentOn ? 'تعمل' : 'موقوفة'}</span><button class="icon-btn" id="out" aria-label="إغلاق الملف ومسح البيانات من الصفحة">⎋</button>`;
+    $('#out').onclick = () => login();
     const S = students();
     root.innerHTML = `<div class="card solid" style="margin-bottom:14px"><div class="row"><h1 style="font-size:1.5rem;margin:0;flex:1">لوحة متابعة الطالبات</h1>
       <label class="row small" for="cf">الفصل <select id="cf" class="field" style="min-height:44px;border-radius:10px;border:1.5px solid var(--violet-200);padding:6px"><option value="">كل الفصول</option>${cfg.CLASSES.map(c => `<option ${c === clsFilter ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
-      <button class="btn btn-ghost" id="rl">تحديث</button></div></div>
+      <button class="btn btn-ghost" id="rl">رفع ملف أحدث</button></div></div>
       <div class="tabs" role="tablist">${TABS.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${l}</button>`).join('')}</div>
       <div id="panel" role="tabpanel"></div>`;
     $('#cf').onchange = e => { clsFilter = e.target.value; render(); };
-    $('#rl').onclick = load;
+    $('#rl').onclick = () => login();
     root.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
     VIEW[tab](S, $('#panel'));
   }
@@ -119,7 +136,7 @@
       <h3>الإتقان لكل ناتج</h3><table><thead><tr><th>الناتج</th><th>الأسئلة</th><th>أولى صحيحة</th><th>الدرجة</th><th>المستوى</th><th>بعد الخطة</th></tr></thead><tbody>
       ${C.OUTCOMES.map(o => { const r = s.mastery[o.id], rr = rem.find(x => x.outcome === o.id); return `<tr><td>${esc(o.short)}</td><td>${r.n}</td><td>${r.first}/${r.n}</td><td>${pct(r.score)}</td><td><span class="pill ${r.level}">${esc(r.levelLabel)}</span></td><td>${rr ? `${rr.after_pct}% · ${esc(rr.status)}` : '—'}</td></tr>`; }).join('')}</tbody></table>
       <h3 style="margin-top:12px">أنماط الخطأ في المحاولة الأولى</h3><p>${Object.keys(diag).length ? Object.entries(diag).map(([k, v]) => `${{ rushed: 'تسرّع محتمل', misconception: 'خلط مفاهيمي' }[k] || k}: ${v}`).join(' · ') : 'لا أخطاء في المحاولة الأولى.'}</p>
-      <h3>قراركِ (يُحفظ ويُسجَّل)</h3>
+      <h3>قراركِ (يبقى في هذه الجلسة ويُصدَّر في ملف Excel)</h3>
       <div class="row">${[['approve', 'اعتماد التقرير'], ['class', 'متابعة صفية'], ['refer', 'إحالة لخطة فردية'], ['override', 'أختلف مع التشخيص']].map(([k, l]) => `<button class="btn ${cur.d === k ? 'btn-primary' : 'btn-ghost'}" data-d="${k}" data-l="${l}">${l}</button>`).join('')}</div>
       <div class="field" style="margin-top:10px"><label for="dn">ملاحظة</label><input id="dn" value="${esc(cur.note || '')}" maxlength="200"></div>
       <div class="row"><button class="btn btn-ghost" id="pr">طباعة</button><button class="btn btn-ghost" id="cl">إغلاق</button></div></div>`;
@@ -128,8 +145,7 @@
     $('#cl', bg).onclick = close; bg.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
     $('#pr', bg).onclick = () => window.print();
     bg.querySelectorAll('[data-d]').forEach(b => b.onclick = () => {
-      const all = decisions(); all[key] = { d: b.dataset.d, label: b.dataset.l, note: $('#dn', bg).value.trim(), at: new Date().toISOString() }; C.store.wr(DECK, all);
-      C.sync.send('Teacher_Decisions', { sid: s.sid, name: s.name, cls: s.cls, decision: b.dataset.l, note: $('#dn', bg).value.trim() });
+      DEC[key] = { d: b.dataset.d, label: b.dataset.l, note: $('#dn', bg).value.trim(), at: new Date().toISOString() };
       bg.querySelectorAll('[data-d]').forEach(x => x.className = 'btn ' + (x === b ? 'btn-primary' : 'btn-ghost'));
     });
   }
@@ -171,26 +187,18 @@
       <table><tbody>${A.CARD.rows.map(r => `<tr><th scope="row" style="width:160px">${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}</tbody></table></div>
       <div class="card solid" style="margin-top:14px"><h2>الإشراف البشري</h2>
       <p>الحالة الآن: <b>${settings.agentOn ? 'تعمل' : 'موقوفة'}</b>. عند الإيقاف تستمر اللعبة بالتغذية الراجعة والإجابة الصحيحة فقط، دون تشخيص ولا خطة علاجية آلية.</p>
-      <div class="row"><button class="btn ${settings.agentOn ? 'btn-gold' : 'btn-primary'}" id="toggle">${settings.agentOn ? 'إيقاف لمى فورًا' : 'استئناف لمى'}</button><button class="btn btn-ghost" id="wipe">مسح بيانات هذا الجهاز</button></div>
-      <p class="small muted" style="margin-top:8px">${C.sync.hasBackend() ? 'الإيقاف يُحفظ في ورقة Settings ويصل لكل الأجهزة عند فتح اللعبة.' : 'في وضع الجهاز يؤثر الإيقاف على هذا الجهاز فقط.'}</p></div>
+      <p class="small">لإيقاف لمى أو استئنافها: افتحي جدول Google ← ورقة <b>Settings</b> ← غيّري قيمة <b>agentOn</b> إلى FALSE أو TRUE. يصل التغيير إلى كل الأجهزة عند فتح اللعبة. (اللوحة لا تكتب في الجدول.)</p></div>
       <div class="card solid" style="margin-top:14px"><h2>قواعد التشخيص المعلنة</h2><ul>
         <li><b>إتقان:</b> صحيحة من المحاولة الأولى.</li><li><b>تسرّع محتمل:</b> خطأ خلال أقل من ${cfg.RUSH_MS / 1000} ثانية من ظهور الخيارات.</li>
         <li><b>خلط مفاهيمي:</b> خطأ أول، ويُحدَّد نوع الخلط من وسم المشتت المختار.</li><li><b>تعلّم من التغذية:</b> صحيحة في المحاولة الثانية أو الثالثة.</li><li><b>فجوة:</b> خطأ في المحاولة الثانية.</li><li><b>يحتاج علاجًا:</b> خطأ في المحاولات الثلاث، ولا تُكشف الإجابة للطالبة.</li>
         <li><b>المستوى:</b> متقنة ≥ ${cfg.MASTERY.mastered * 100}%، نامية ≥ ${cfg.MASTERY.developing * 100}%، وإلا تحتاج علاجًا. الخطة تشمل أضعف ${cfg.MAX_PLAN_OUTCOMES} نواتج دون الإتقان، و${cfg.VERIFY_PER_OUTCOME} أسئلة تحقق لكل ناتج.</li></ul></div>
       <div class="card solid" style="margin-top:14px"><h2>سجل قراراتكِ</h2><table><thead><tr><th>الطالبة</th><th>القرار</th><th>الملاحظة</th><th>الوقت</th></tr></thead><tbody>${Object.entries(decisions()).map(([k, v]) => `<tr><td>${esc(k.split('|')[1])}</td><td>${esc(v.label)}</td><td>${esc(v.note)}</td><td>${esc(new Date(v.at).toLocaleString('ar-SA'))}</td></tr>`).join('') || '<tr><td colspan="4">لا قرارات بعد.</td></tr>'}</tbody></table></div>
       <div class="card solid" style="margin-top:14px"><h2>سجل التغييرات</h2><ul><li>1.0.0 (ديسمبر 2026): الإصدار الأول. تشخيص كل إجابة، الإتقان لكل ناتج، خطة علاجية من الكتاب، أسئلة تحقق، تقرير المعلمة، إيقاف ومسح.</li></ul></div>`;
-    $('#toggle').onclick = async () => {
-      const on = !settings.agentOn;
-      if (C.sync.hasBackend() && token !== 'local') { const r = await C.sync.post({ action: 'setting', token, key: 'agentOn', value: on }); if (!r || r.error) return alert('تعذّر الحفظ في الخادم.'); }
-      else { on ? localStorage.removeItem(STOPK) : localStorage.setItem(STOPK, '1'); }
-      settings.agentOn = on; C.sync.send('Teacher_Decisions', { decision: on ? 'استئناف الوكيلة' : 'إيقاف الوكيلة' }); render();
-    };
-    $('#wipe').onclick = () => { if (confirm('سيُحذف كل ما حُفظ على هذا الجهاز من محاولات وقرارات. البيانات في جدول Google لا تتأثر. متابعة؟')) { C.sync.clearLocal(); localStorage.removeItem(DECK); localStorage.removeItem('csf2.session'); load(); } };
   };
 
   VIEW.export = function (S, el) {
     el.innerHTML = `<div class="card solid"><h2>التصدير إلى Excel</h2><p>ملف واحد بكل الأوراق: الطالبات (ملخص وإتقان كل ناتج)، المحاولات، العلاج، تحليل الأسئلة، الجماعي، التقييمات، الأوسمة.</p><button class="btn btn-primary" id="xl">تنزيل ملف Excel</button> <span id="xs" class="small muted" role="status"></span></div>
-      <div class="card solid" style="margin-top:14px"><h2>ربط Google Sheets</h2><p>${C.sync.hasBackend() ? 'اللعبة مرتبطة بخادمكِ.' : 'غير مرتبطة بعد. الخطوات في ملف README (القسم «الربط بـ Google Sheets»): انسخي backend/Code.gs إلى Apps Script، شغّلي setup، انشري تطبيق ويب، ثم ضعي الرابط في js/config.js.'}</p></div>`;
+      <div class="card solid" style="margin-top:14px"><h2>مصدر البيانات</h2><p>${esc(source)}. تُقرأ البيانات من الملف المرفوع داخل هذا المتصفح فقط، وتُمسح عند إغلاق الملف أو الصفحة. اللعبة تكتب في جدول Google، واللوحة لا تتصل به. قراراتكِ في هذه الجلسة تُحفظ فقط في ملف Excel الذي تنزّلينه من هنا.</p></div>`;
     $('#xl').onclick = async () => {
       $('#xs').textContent = 'جارٍ التجهيز…';
       if (!window.XLSX) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'js/vendor/xlsx.full.min.js'; sc.integrity = 'sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT'; sc.onload = res;   /* نسخة ثابتة داخل المستودع (SheetJS 0.20.3، Apache-2.0) مع بصمة تحقق */ sc.onerror = rej; document.head.appendChild(sc); }).catch(() => {});
@@ -199,10 +207,11 @@
       const sum = S.map(s => Object.assign({ 'الاسم': s.name, 'الفصل': s.cls, 'المحطات': s.answers.length, 'التحصيل %': Math.round(s.overall.score * 100), 'صحيحة أولى': s.overall.first, 'الأوسمة': s.final ? s.final.badges : '' }, Object.fromEntries(C.OUTCOMES.map(o => [o.short + ' %', Math.round(s.mastery[o.id].score * 100)])), { 'العلاج': (s.remed || []).map(r => r.outcome_title + ': ' + r.status).join(' | '), 'قرار المعلمة': (decisions()[s.sid + '|' + s.name] || {}).label || '' }));
       const add = (name, rows) => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ '': 'لا بيانات' }]), name);
       add('الطالبات', sum); add('Attempts_Log', D.Attempts_Log); add('Solo_Attempts', D.Solo_Attempts); add('Remediation', D.Remediation); add('Group_Sessions', D.Group_Sessions); add('Peer_Evaluations', D.Peer_Evaluations); add('Digital_Badges_Log', D.Digital_Badges_Log); add('Game_Feedback', D.Game_Feedback);
+      add('Teacher_Decisions', D.Teacher_Decisions.concat(Object.entries(DEC).map(([k, v]) => ({ at: v.at, sid: k.split('|')[0], name: k.split('|')[1], decision: v.label, note: v.note })))); 
       wb.Workbook = { Views: [{ RTL: true }] };
       XLSX.writeFile(wb, 'نتائج-مغامرات-التعاملات-الرقمية.xlsx'); $('#xs').textContent = 'تم التنزيل.';
     };
   };
 
-  token ? load() : login();
+  login();
 })();

@@ -25,7 +25,7 @@
       let q = rd(OUT, []);
       while (q.length) {
         const batch = q.slice(0, 20);
-        const r = await fetch(url(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'log', events: batch, token: sessionStorage.getItem('csf2.teacher.token') || '' }) });
+        const r = await fetch(url(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'log', events: batch }) });
         if (!r.ok) throw new Error('HTTP ' + r.status);
         q = rd(OUT, []).slice(batch.length); wr(OUT, q);
       }

@@ -1,7 +1,9 @@
 /**
  * مغامرات التعاملات الرقمية — خادم Google Apps Script
- * يحفظ أحداث اللعبة في Google Sheets، ويتحقق من رقم المعلمة، ويقدّم البيانات للوحة المعلمة.
- * الإعداد: Project Settings ← Script properties ← TEACHER_PIN = رقمكِ السري. ثم شغّلي setup مرة واحدة،
+ * الإصدار 1.9.0 (حوكمة): يحفظ أحداث اللعبة في Google Sheets فقط، ولا يعيد بيانات الطالبات لأي طلب.
+ * لوحة المعلمة تقرأ ملف Excel تنزّله المعلمة من الجدول (ملف ← تنزيل ← Microsoft Excel) وترفعه في اللوحة.
+ * إيقاف الوكيلة: ورقة Settings ← agentOn = FALSE. لم يعد TEACHER_PIN مطلوبًا.
+ * الإعداد: شغّلي setup مرة واحدة،
  * ثم Deploy ← New deployment ← Web app (Execute as: Me، Who has access: Anyone).
  */
 var SHEETS = {
@@ -17,8 +19,7 @@ var SHEETS = {
   Teacher_Decisions: ['at', 'sid', 'name', 'cls', 'decision', 'note'],
   Settings: ['key', 'value']
 };
-var WRITABLE = ['Solo_Attempts', 'Attempts_Log', 'Group_Sessions', 'Peer_Evaluations', 'Digital_Badges_Log', 'Remediation', 'Game_Feedback', 'Sessions', 'Teacher_Decisions'];
-var TEACHER_ONLY = ['Teacher_Decisions'];                 // لا تُكتب إلا برمز جلسة المعلمة
+var WRITABLE = ['Solo_Attempts', 'Attempts_Log', 'Group_Sessions', 'Peer_Evaluations', 'Digital_Badges_Log', 'Remediation', 'Game_Feedback', 'Sessions'];
 var CLASSES = ['ثالث 1', 'ثالث 2', 'ثالث 4'];           // فصول المجموعة التجريبية فقط
 var NAME_FIELDS = ['name', 'from', 'to', 'student1', 'student2'], CLS_FIELDS = ['cls', 'cls1', 'cls2'];
 
@@ -33,7 +34,6 @@ function setup() {
   var st = ss.getSheetByName('Settings');
   if (st.getLastRow() < 2) { st.appendRow(['agentOn', 'TRUE']); st.appendRow(['leaderboard', 'FALSE']); }
   var def = ss.getSheetByName('Sheet1') || ss.getSheetByName('ورقة1'); if (def && ss.getSheets().length > 1) ss.deleteSheet(def);
-  if (!PropertiesService.getScriptProperties().getProperty('TEACHER_PIN')) Logger.log('تنبيه: أضيفي TEACHER_PIN في Script properties.');
   Logger.log('تم الإعداد: ' + ss.getUrl());
 }
 
@@ -84,10 +84,8 @@ function doPost(e) {
   if (body.action === 'log') {
     var lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
-      var teacher = authed(body.token);
       (body.events || []).slice(0, 50).forEach(function (ev) {
         if (!ev || WRITABLE.indexOf(ev.sheet) < 0) return;
-        if (TEACHER_ONLY.indexOf(ev.sheet) >= 0 && !teacher) return;
         if (!validEvent(ev)) return;
         NAME_FIELDS.forEach(function (k) { if (ev[k] != null) ev[k] = firstNames(ev[k]); });
         if (ev.sheet === 'Peer_Evaluations') ev.thanks = '';
@@ -97,34 +95,8 @@ function doPost(e) {
     } finally { lock.releaseLock(); }
     return json({ ok: true });
   }
-  if (body.action === 'login') return json(login(String(body.pin || '')));
-  if (body.action === 'logout') { CacheService.getScriptCache().remove('t_' + body.token); return json({ ok: true }); }
-  if (!authed(body.token)) return json({ error: 'انتهت الجلسة، ادخلي مرة أخرى.' });
-  if (body.action === 'data') {
-    var out = {}; WRITABLE.forEach(function (n) { out[n] = rows(n); });
-    refreshAnalytics(out.Attempts_Log);
-    return json({ sheets: out, settings: settings() });
-  }
-  if (body.action === 'setting' && ['agentOn', 'leaderboard'].indexOf(body.key) >= 0) {
-    var st = sheet('Settings'), v = st.getDataRange().getValues(), done = false;
-    for (var i = 1; i < v.length; i++) if (v[i][0] === body.key) { st.getRange(i + 1, 2).setValue(body.value ? 'TRUE' : 'FALSE'); done = true; }
-    if (!done) st.appendRow([body.key, body.value ? 'TRUE' : 'FALSE']);
-    sheet('Teacher_Decisions').appendRow([new Date().toISOString(), '', '', '', (body.value ? 'تشغيل ' : 'إيقاف ') + body.key, '']);
-    return json({ ok: true });
-  }
   return json({ error: 'إجراء غير معروف' });
 }
-
-function login(pin) {
-  var c = CacheService.getScriptCache(), fails = +(c.get('fails') || 0);
-  if (fails >= 5) return { error: 'محاولات كثيرة. حاولي بعد 15 دقيقة.' };
-  var real = PropertiesService.getScriptProperties().getProperty('TEACHER_PIN');
-  if (!real || real.length < 8) return { error: 'لم يُضبط رقم سري قوي في Apps Script (TEACHER_PIN، 8 خانات على الأقل).' };
-  if (pin !== real) { c.put('fails', String(fails + 1), 900); return { error: 'الرقم السري غير صحيح، حاولي مرة أخرى.' }; }
-  c.remove('fails');
-  var t = Utilities.getUuid(); c.put('t_' + t, '1', 3600); return { token: t };
-}
-function authed(t) { return !!t && CacheService.getScriptCache().get('t_' + t) === '1'; }
 
 function refreshAnalytics(log) {
   var by = {};
